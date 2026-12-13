@@ -1,0 +1,15 @@
+{
+  "name": "glow-and-go-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GLOW & GO STUDIO - 3D Multi-Branch Ladies Beauty Salon Billing to Revenue System",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c yellow,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "start": "npm --prefix server start",
+    "build": "npm --prefix client run build",
+    "install:all": "npm --prefix server install && npm --prefix client install"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

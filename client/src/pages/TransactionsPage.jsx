@@ -1,0 +1,351 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Search,
+  Receipt,
+  RotateCcw,
+  IndianRupee,
+  Calculator,
+  CheckCircle2,
+  Trash2,
+} from 'lucide-react';
+import { apiRequest, formatDateTime, formatINR } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import ReceiptModal3D from '../components/receipt/ReceiptModal3D';
+
+export default function TransactionsPage() {
+  const { activeBranchId, writableBranchId, branches, activeBranchObj, user } = useAuth();
+  const [bills, setBills] = useState([]);
+  const [closings, setClosings] = useState([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [tab, setTab] = useState('bills'); // 'bills' | 'closing'
+  const [selectedReceipt, setSelectedReceipt] = useState(null);
+
+  // Daily closing form
+  const [openingCash, setOpeningCash] = useState('5000');
+  const [actualCash, setActualCash] = useState('');
+  const [closingNotes, setClosingNotes] = useState('');
+  const [closingMsg, setClosingMsg] = useState('');
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [b, c] = await Promise.all([
+        apiRequest(`/bills?branchId=${activeBranchId}&status=${statusFilter}&search=${encodeURIComponent(search)}`),
+        apiRequest(`/bills/closings?branchId=${activeBranchId}`),
+      ]);
+      setBills(b);
+      setClosings(c);
+    } catch (err) {
+      console.error(err);
+    }
+  }, [activeBranchId, statusFilter, search]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleOpenReceipt = (bill) => {
+    const br = branches.find((b) => b.id === bill.branchId) || activeBranchObj;
+    setSelectedReceipt({ bill, branch: br });
+  };
+
+  const handleCollectBalance = async (bill) => {
+    const amtStr = window.prompt(
+      `Collect balance payment for ${bill.billNo} (Pending: ₹${bill.pendingAmount}):`,
+      String(bill.pendingAmount)
+    );
+    if (!amtStr) return;
+    const method = window.prompt('Payment Method (Cash, UPI, or Card):', 'UPI') || 'UPI';
+    try {
+      await apiRequest(`/bills/${bill.id}/pay`, {
+        method: 'POST',
+        body: JSON.stringify({ amount: Number(amtStr), method }),
+      });
+      loadAll();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleRefund = async (bill) => {
+    const reason = window.prompt(`Refund / Cancel ${bill.billNo}? Enter reason:`, 'Customer cancellation');
+    if (reason === null) return;
+    try {
+      await apiRequest(`/bills/${bill.id}/refund`, {
+        method: 'POST',
+        body: JSON.stringify({ refundAmount: bill.paidAmount, reason }),
+      });
+      loadAll();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleCloseRegister = async (e) => {
+    e.preventDefault();
+    setClosingMsg('');
+    try {
+      const res = await apiRequest('/bills/closings', {
+        method: 'POST',
+        body: JSON.stringify({
+          branchId: writableBranchId,
+          openingCash: Number(openingCash || 0),
+          actualCash: actualCash === '' ? undefined : Number(actualCash),
+          notes: closingNotes,
+        }),
+      });
+      setClosingMsg(
+        `Register closed for ${res.date}. Expected: ${formatINR(res.expectedCash)} · Actual: ${formatINR(res.actualCash)} · Variance: ${formatINR(res.variance)}`
+      );
+      setActualCash('');
+      setClosingNotes('');
+      loadAll();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold gold-gradient-text">
+            Bills, Refunds &amp; Daily Cash Closing
+          </h1>
+          <p className="text-xs text-ivory/65">
+            Search receipts, reprint or share on WhatsApp, collect pending dues &amp; reconcile daily cash.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setTab('bills')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+              tab === 'bills' ? 'gold-btn' : 'bg-white/5 text-ivory/75 border border-white/10'
+            }`}
+          >
+            Transaction History
+          </button>
+          <button
+            onClick={() => setTab('closing')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+              tab === 'closing' ? 'gold-btn' : 'bg-white/5 text-ivory/75 border border-white/10'
+            }`}
+          >
+            Daily Cash Closing
+          </button>
+        </div>
+      </div>
+
+      {tab === 'bills' ? (
+        <>
+          <div className="glass-panel rounded-2xl p-3.5 flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-champagne-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by Bill No, guest name, phone, or service..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-velvet border border-white/15 text-sm text-ivory focus:outline-none focus:border-champagne-400"
+              />
+            </div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3.5 py-2.5 rounded-xl bg-velvet border border-white/15 text-xs font-semibold text-champagne-100"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Paid">Paid</option>
+              <option value="Partial">Partial</option>
+              <option value="Pending">Pending</option>
+              <option value="Refunded">Refunded</option>
+            </select>
+          </div>
+
+          <div className="space-y-3">
+            {bills.length === 0 ? (
+              <div className="glass-panel rounded-2xl p-8 text-center text-sm text-ivory/55">
+                No matching transactions found.
+              </div>
+            ) : (
+              bills.map((bill) => (
+                <div
+                  key={bill.id}
+                  className="glass-card-3d p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-champagne-200">{bill.billNo}</span>
+                      <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-white/10 text-ivory/75">
+                        {bill.branchId}
+                      </span>
+                      <span
+                        className={`text-[10px] uppercase px-2 py-0.5 rounded-full font-bold ${
+                          bill.paymentStatus === 'Paid'
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : bill.paymentStatus === 'Refunded'
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : 'bg-amber-500/20 text-amber-200'
+                        }`}
+                      >
+                        {bill.paymentStatus}
+                      </span>
+                    </div>
+                    <p className="text-xs text-ivory/80">
+                      {bill.customerName || 'Walk-in Customer'}
+                      {bill.customerPhone ? ` · ${bill.customerPhone}` : ''} ·{' '}
+                      <span className="text-ivory/55">{formatDateTime(bill.createdAt)}</span>
+                    </p>
+                    <p className="text-[11px] text-ivory/55 truncate">
+                      {(bill.items || []).map((i) => `${i.name} (×${i.quantity})`).join(', ')}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <div className="text-right mr-2">
+                      <p className="font-display text-xl font-bold text-champagne-200">
+                        {formatINR(bill.totalAmount)}
+                      </p>
+                      <p className="text-[11px] text-ivory/60">
+                        {bill.paymentMethod}
+                        {Number(bill.pendingAmount) > 0 ? ` · Due ${formatINR(bill.pendingAmount)}` : ''}
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => handleOpenReceipt(bill)}
+                      className="px-3 py-2 rounded-xl bg-champagne-500/20 hover:bg-champagne-500/30 border border-champagne-400/40 text-champagne-100 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Receipt className="w-3.5 h-3.5" /> Receipt / Share
+                    </button>
+
+                    {Number(bill.pendingAmount) > 0 && bill.paymentStatus !== 'Refunded' && (
+                      <button
+                        onClick={() => handleCollectBalance(bill)}
+                        className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-semibold flex items-center gap-1"
+                      >
+                        <IndianRupee className="w-3.5 h-3.5" /> Collect Due
+                      </button>
+                    )}
+
+                    {bill.paymentStatus !== 'Refunded' && (
+                      <button
+                        onClick={() => handleRefund(bill)}
+                        className="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs font-semibold flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Refund
+                      </button>
+                    )}
+
+                    {user?.role === 'superadmin' && (
+                      <button
+                        onClick={async () => {
+                          if (!window.confirm(`Permanently delete transaction ${bill.billNo}?`)) return;
+                          try {
+                            await apiRequest(`/bills/${bill.id}`, { method: 'DELETE' });
+                            loadAll();
+                          } catch (err) {
+                            alert(err.message);
+                          }
+                        }}
+                        className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300"
+                        title="Delete Transaction (Super Admin)"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form onSubmit={handleCloseRegister} className="lg:col-span-5 glass-panel rounded-3xl p-5 space-y-4">
+            <div className="flex items-center gap-2">
+              <Calculator className="w-5 h-5 text-champagne-400" />
+              <h2 className="font-display text-xl font-bold text-ivory">
+                Reconcile Daily Cash Register ({writableBranchId})
+              </h2>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-ivory/70 mb-1">Opening Cash in Drawer (₹)</label>
+                <input
+                  type="number"
+                  value={openingCash}
+                  onChange={(e) => setOpeningCash(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-velvet border border-white/15 text-ivory"
+                />
+              </div>
+              <div>
+                <label className="block text-ivory/70 mb-1">Actual Cash Counted (₹, leave blank for exact match)</label>
+                <input
+                  type="number"
+                  value={actualCash}
+                  onChange={(e) => setActualCash(e.target.value)}
+                  placeholder="Counted cash amount"
+                  className="w-full px-3 py-2.5 rounded-xl bg-velvet border border-white/15 text-ivory"
+                />
+              </div>
+              <div>
+                <label className="block text-ivory/70 mb-1">Closing Notes</label>
+                <input
+                  value={closingNotes}
+                  onChange={(e) => setClosingNotes(e.target.value)}
+                  placeholder="Shift handover notes"
+                  className="w-full px-3 py-2.5 rounded-xl bg-velvet border border-white/15 text-ivory"
+                />
+              </div>
+              {closingMsg && (
+                <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{closingMsg}</span>
+                </div>
+              )}
+              <button type="submit" className="w-full gold-btn py-3 rounded-xl text-sm">
+                Submit Daily Cash Closing
+              </button>
+            </div>
+          </form>
+
+          <div className="lg:col-span-7 glass-panel rounded-3xl p-5 space-y-3">
+            <h3 className="font-display text-xl font-bold text-ivory">Recent Closing Reports</h3>
+            {closings.length === 0 ? (
+              <p className="text-xs text-ivory/55 py-6 text-center">No cash register closings recorded yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {closings.map((c) => (
+                  <div key={c.id} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs space-y-1">
+                    <div className="flex justify-between font-bold text-champagne-200">
+                      <span>{c.date} · {c.branchId}</span>
+                      <span>Expected: {formatINR(c.expectedCash)} | Actual: {formatINR(c.actualCash)}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-ivory/65">
+                      <span>Cash Sales: {formatINR(c.cashSales)}</span>
+                      <span>UPI: {formatINR(c.upiSales)}</span>
+                      <span>Card: {formatINR(c.cardSales)}</span>
+                      <span>Cash Expenses: {formatINR(c.cashExpenses)}</span>
+                      <span className={c.variance === 0 ? 'text-emerald-300' : 'text-amber-300'}>
+                        Variance: {formatINR(c.variance)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {selectedReceipt && (
+        <ReceiptModal3D
+          bill={selectedReceipt.bill}
+          branch={selectedReceipt.branch}
+          onClose={() => setSelectedReceipt(null)}
+          onUpdated={() => loadAll()}
+        />
+      )}
+    </div>
+  );
+}
