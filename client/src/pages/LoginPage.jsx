@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Lock, Mail, ArrowRight, Crown, MapPin } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Crown, MapPin, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { LoginEmblem3D } from '../components/3d/StudioScene3D';
 
@@ -32,6 +32,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [email, setEmail] = useState('superadmin@glowandgo.studio');
   const [password, setPassword] = useState('Admin@123');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -162,12 +163,21 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="w-4 h-4 text-champagne-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#14141a] border border-champagne-500/25 text-sm text-ivory focus:outline-none focus:border-champagne-400"
+                  className="w-full pl-10 pr-11 py-3 rounded-xl bg-[#14141a] border border-champagne-500/25 text-sm text-ivory focus:outline-none focus:border-champagne-400"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-champagne-300/75 hover:text-champagne-200 transition"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
