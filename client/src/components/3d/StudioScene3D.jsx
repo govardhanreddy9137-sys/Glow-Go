@@ -1,6 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { Suspense, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Float, MeshDistortMaterial, Sparkles, OrbitControls, Text } from '@react-three/drei';
+import { Float, Sparkles, OrbitControls, Text, useTexture } from '@react-three/drei';
 import { motion } from 'framer-motion';
 
 class WebGLErrorBoundary extends React.Component {
@@ -19,68 +19,47 @@ class WebGLErrorBoundary extends React.Component {
   }
 }
 
-function LotusGemCore() {
+function GlowLogoMedallion3D() {
   const groupRef = useRef();
-  const ring1Ref = useRef();
-  const ring2Ref = useRef();
+  const ringRef = useRef();
+  const logoTex = useTexture('/glow-and-go-logo.jpg');
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (groupRef.current) {
-      groupRef.current.rotation.y = t * 0.45;
-      groupRef.current.rotation.z = Math.sin(t * 0.5) * 0.08;
+      groupRef.current.rotation.y = Math.sin(t * 0.7) * 0.45;
+      groupRef.current.rotation.x = Math.cos(t * 0.5) * 0.1;
     }
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.x = t * 0.35;
-      ring1Ref.current.rotation.y = t * 0.25;
-    }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.x = -t * 0.28;
-      ring2Ref.current.rotation.z = t * 0.4;
+    if (ringRef.current) {
+      ringRef.current.rotation.z = t * 0.5;
     }
   });
 
-  const petals = useMemo(() => Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2), []);
-
   return (
-    <Float speed={2} rotationIntensity={0.4} floatIntensity={0.8}>
+    <Float speed={2.2} rotationIntensity={0.25} floatIntensity={0.65}>
       <group ref={groupRef}>
-        {/* Central Radiant Gem */}
-        <mesh>
-          <octahedronGeometry args={[0.85, 1]} />
-          <MeshDistortMaterial
-            color="#e5b94e"
-            metalness={0.92}
-            roughness={0.14}
-            distort={0.12}
-            speed={2}
-          />
+        {/* Gold Rim Cylinder */}
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[1.38, 1.38, 0.14, 64]} />
+          <meshStandardMaterial color="#e6b34b" metalness={0.9} roughness={0.18} />
         </mesh>
 
-        {/* Blush Rose Petal Crown */}
-        {petals.map((angle, idx) => (
-          <mesh
-            key={idx}
-            position={[Math.cos(angle) * 1.15, Math.sin(angle) * 0.2, Math.sin(angle) * 1.15]}
-            rotation={[0.45, -angle, 0.35]}
-          >
-            <coneGeometry args={[0.26, 0.9, 6]} />
-            <meshStandardMaterial
-              color={idx % 2 === 0 ? '#f4b6c2' : '#d4af37'}
-              metalness={0.78}
-              roughness={0.2}
-            />
-          </mesh>
-        ))}
-
-        {/* Orbiting Champagne Rings */}
-        <mesh ref={ring1Ref}>
-          <torusGeometry args={[1.65, 0.04, 16, 80]} />
-          <meshStandardMaterial color="#f2d27c" metalness={0.95} roughness={0.1} />
+        {/* Front Glow & Go Logo Face */}
+        <mesh position={[0, 0, 0.08]}>
+          <circleGeometry args={[1.3, 64]} />
+          <meshBasicMaterial map={logoTex} />
         </mesh>
-        <mesh ref={ring2Ref}>
-          <torusGeometry args={[1.95, 0.03, 16, 80]} />
-          <meshStandardMaterial color="#f4b6c2" metalness={0.85} roughness={0.2} />
+
+        {/* Back Glow & Go Logo Face */}
+        <mesh position={[0, 0, -0.08]} rotation={[0, Math.PI, 0]}>
+          <circleGeometry args={[1.3, 64]} />
+          <meshBasicMaterial map={logoTex} />
+        </mesh>
+
+        {/* Outer Orbiting Gold Halo */}
+        <mesh ref={ringRef}>
+          <torusGeometry args={[1.68, 0.035, 16, 96]} />
+          <meshStandardMaterial color="#f5cf7a" metalness={0.95} roughness={0.1} />
         </mesh>
       </group>
     </Float>
@@ -93,16 +72,22 @@ export function LoginEmblem3D({ className = '' }) {
       <WebGLErrorBoundary
         fallback={
           <div className="w-full h-full flex items-center justify-center">
-            <div className="w-40 h-40 rounded-full border-2 border-champagne-400/60 bg-gradient-to-br from-champagne-400/20 to-blush-400/20 animate-pulse" />
+            <img
+              src="/glow-and-go-logo.jpg"
+              alt="Glow & Go"
+              className="w-40 h-40 rounded-full object-cover border-2 border-champagne-400 shadow-gold"
+            />
           </div>
         }
       >
-        <Canvas camera={{ position: [0, 0.4, 5.2], fov: 42 }} dpr={[1, 1.8]}>
-          <ambientLight intensity={0.7} />
-          <pointLight position={[5, 5, 5]} intensity={2.2} color="#f2d27c" />
-          <pointLight position={[-5, -3, 4]} intensity={1.4} color="#f4b6c2" />
-          <Sparkles count={45} scale={5} size={2.2} speed={0.4} color="#f2d27c" />
-          <LotusGemCore />
+        <Canvas camera={{ position: [0, 0, 4.6], fov: 42 }} dpr={[1, 1.8]}>
+          <ambientLight intensity={1.2} />
+          <pointLight position={[5, 5, 5]} intensity={2.2} color="#f5cf7a" />
+          <pointLight position={[-5, -3, 4]} intensity={1.4} color="#e6b34b" />
+          <Sparkles count={40} scale={5} size={2.2} speed={0.4} color="#f5cf7a" />
+          <Suspense fallback={null}>
+            <GlowLogoMedallion3D />
+          </Suspense>
         </Canvas>
       </WebGLErrorBoundary>
     </div>

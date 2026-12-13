@@ -295,8 +295,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* KPI METRICS + GOLD PROGRESS RING ROW */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* KPI METRICS ROW */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Tilt3DCard className="p-5">
           <div className="flex items-start justify-between">
             <div>
@@ -333,51 +333,6 @@ export default function DashboardPage() {
           <div className="mt-3 flex items-center justify-between text-xs text-ivory/55">
             <span>Week: {formatINR(s.weekRevenue)}</span>
             <span>Year: {formatINR(s.yearRevenue)}</span>
-          </div>
-        </Tilt3DCard>
-
-        <Tilt3DCard className="p-5">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-[11px] text-ivory/55 uppercase tracking-wider">Operating Expenses</p>
-              <p className="font-display text-3xl font-bold text-rose-300 mt-1">
-                {loading ? '...' : formatINR(s.totalExpenses)}
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-300">
-              <Wallet className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-ivory/55">
-            <span>Salaries Paid: {formatINR(s.salaryExpenses)}</span>
-            <span>Pending: {formatINR(s.totalPending)}</span>
-          </div>
-        </Tilt3DCard>
-
-        {/* Gold Circular Progress Card (Matching Image 1 "87% Progress") */}
-        <Tilt3DCard className="p-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] text-ivory/55 uppercase tracking-wider">Net Operating Profit</p>
-            <p className={`font-display text-3xl font-bold mt-1 ${Number(s.netOperatingProfit) >= 0 ? 'text-champagne-300' : 'text-rose-300'}`}>
-              {loading ? '...' : formatINR(s.netOperatingProfit)}
-            </p>
-            <p className="text-[11px] text-ivory/55 mt-1">Margin: {profitMarginPct}% · Tax: {formatINR(s.taxCollected)}</p>
-          </div>
-          <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
-            <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
-              <circle cx="32" cy="32" r="26" stroke="rgba(230,179,75,0.18)" strokeWidth="6" fill="none" />
-              <circle
-                cx="32"
-                cy="32"
-                r="26"
-                stroke="#e6b34b"
-                strokeWidth="6"
-                strokeLinecap="round"
-                fill="none"
-                strokeDasharray={`${(profitMarginPct / 100) * 163.36} 163.36`}
-              />
-            </svg>
-            <span className="absolute text-xs font-bold text-champagne-200">{profitMarginPct}%</span>
           </div>
         </Tilt3DCard>
       </div>

@@ -12,10 +12,14 @@ export async function apiRequest(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  let res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
   });
+  if (res.status === 503) {
+    await new Promise((r) => setTimeout(r, 450));
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

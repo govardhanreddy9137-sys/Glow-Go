@@ -4,9 +4,10 @@ let socketInstance = null;
 
 export function getSocket() {
   if (!socketInstance) {
+    const isVercel = typeof window !== 'undefined' && window.location.hostname.includes('vercel.app');
     socketInstance = io('/', {
       transports: ['websocket', 'polling'],
-      autoConnect: true,
+      autoConnect: !isVercel,
     });
   }
   return socketInstance;
