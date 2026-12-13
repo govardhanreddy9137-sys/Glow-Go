@@ -119,15 +119,9 @@ export default function ReportsAdminPage() {
         </div>
       </div>
 
-      {/* Tax & Financial Summary */}
+      {/* Tax & Expense Summary */}
       {analytics?.summary && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="glass-panel rounded-2xl p-4">
-            <p className="text-ivory/60">Net Sales</p>
-            <p className="font-display text-2xl font-bold text-champagne-200 mt-1">
-              {formatINR(analytics.summary.netSales)}
-            </p>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="glass-panel rounded-2xl p-4">
             <p className="text-ivory/60">GST Collected (Tax Liability)</p>
             <p className="font-display text-2xl font-bold text-blush-200 mt-1">
@@ -138,12 +132,6 @@ export default function ReportsAdminPage() {
             <p className="text-ivory/60">Operating Expenses</p>
             <p className="font-display text-2xl font-bold text-rose-300 mt-1">
               {formatINR(analytics.summary.totalExpenses)}
-            </p>
-          </div>
-          <div className="glass-panel rounded-2xl p-4">
-            <p className="text-ivory/60">Net Operating Profit</p>
-            <p className="font-display text-2xl font-bold text-emerald-300 mt-1">
-              {formatINR(analytics.summary.netOperatingProfit)}
             </p>
           </div>
         </div>
