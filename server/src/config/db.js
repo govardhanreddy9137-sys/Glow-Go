@@ -45,7 +45,7 @@ function loadJsonDb() {
     memoryDb = empty;
     return memoryDb;
   }
-  const raw = fs.readFileSync(DB_FILE, 'utf8');
+  const raw = fs.readFileSync(DB_FILE, 'utf8').replace(/^\uFEFF/, '');
   const parsed = JSON.parse(raw || '{}');
   for (const col of COLLECTIONS) {
     if (!Array.isArray(parsed[col])) parsed[col] = [];
