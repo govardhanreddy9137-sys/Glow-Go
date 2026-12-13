@@ -7,7 +7,9 @@ import { db, getDbMode } from '../config/db.js';
 import { requireAuth, requireSuperAdmin, resolveBranchScope, logAudit } from '../middleware/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BACKUPS_DIR = path.resolve(__dirname, '../../backups');
+const BACKUPS_DIR = process.env.VERCEL
+  ? '/tmp/glowandgo-backups'
+  : path.resolve(__dirname, '../../backups');
 
 const router = Router();
 

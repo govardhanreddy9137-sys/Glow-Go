@@ -32,7 +32,9 @@ const io = new SocketServer(server, {
 app.set('io', io);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const UPLOADS_DIR = path.resolve(__dirname, '../uploads');
+const UPLOADS_DIR = process.env.VERCEL
+  ? '/tmp/glowandgo-uploads'
+  : path.resolve(__dirname, '../uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
@@ -66,7 +68,9 @@ if (fs.existsSync(CLIENT_DIST)) {
   });
 }
 
-const BACKUPS_DIR = path.resolve(__dirname, '../backups');
+const BACKUPS_DIR = process.env.VERCEL
+  ? '/tmp/glowandgo-backups'
+  : path.resolve(__dirname, '../backups');
 async function runDailyBackupSnapshot() {
   try {
     if (!fs.existsSync(BACKUPS_DIR)) {
