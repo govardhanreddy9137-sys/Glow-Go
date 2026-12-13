@@ -31,7 +31,7 @@ const QUICK_ROLES = [
 export default function LoginPage() {
   const { login } = useAuth();
   const [email, setEmail] = useState('superadmin@glowandgo.studio');
-  const [password, setPassword] = useState('Admin@123');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -126,7 +126,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => {
                     setEmail(r.email);
-                    setPassword(r.pass);
+                    setPassword('');
                     setError('');
                   }}
                   className={`p-2.5 rounded-xl border text-left transition ${

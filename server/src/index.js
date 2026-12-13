@@ -88,25 +88,38 @@ io.on('connection', (socket) => {
   socket.emit('studio:connected', { message: 'Connected to Glow & Go Studio live stream' });
 });
 
-async function start() {
-  await initDatabase();
-  await seedIfEmpty();
-  await backfillServiceImages();
-  await runDailyBackupSnapshot();
-  setInterval(runDailyBackupSnapshot, 24 * 60 * 60 * 1000).unref();
-  server.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(`[API] Port ${PORT} is already in use. Close the existing server or set PORT in server/.env.`);
-      process.exit(1);
-    }
-    throw err;
-  });
-  server.listen(PORT, () => {
-    console.log(`[API] Glow & Go Studio Server running on http://localhost:${PORT}`);
-  });
+let initPromise = null;
+export function ensureInitialized() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await initDatabase();
+      await seedIfEmpty();
+      await backfillServiceImages();
+    })();
+  }
+  return initPromise;
 }
 
-start().catch((err) => {
-  console.error('[Fatal]', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  ensureInitialized()
+    .then(async () => {
+      await runDailyBackupSnapshot();
+      setInterval(runDailyBackupSnapshot, 24 * 60 * 60 * 1000).unref();
+      server.on('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+          console.error(`[API] Port ${PORT} is already in use. Close the existing server or set PORT in server/.env.`);
+          process.exit(1);
+        }
+        throw err;
+      });
+      server.listen(PORT, () => {
+        console.log(`[API] Glow & Go Studio Server running on http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('[Fatal]', err);
+      process.exit(1);
+    });
+}
+
+export default app;

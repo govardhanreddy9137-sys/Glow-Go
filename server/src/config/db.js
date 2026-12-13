@@ -5,7 +5,9 @@ import mongoose from 'mongoose';
 import { Models } from '../models/schemas.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../data');
+const DATA_DIR = process.env.VERCEL
+  ? '/tmp/glowandgo-data'
+  : path.resolve(__dirname, '../../data');
 const DB_FILE = path.join(DATA_DIR, 'glowandgo-db.json');
 
 const COLLECTIONS = [
