@@ -360,27 +360,9 @@ export async function seedIfEmpty() {
   const sampleBills = [];
   await db.insertMany('bills', sampleBills);
 
-  // Expenses for both branches
-  const expenses = [
-    { id: uuid(), branchId: 'nidadavole', category: 'Shop rent', title: 'Monthly Studio Rent - Nidadavole', amount: 18000, paymentMethod: 'UPI', date: dateStrDaysAgo(5), notes: 'December rent', salaryRecordId: null, createdBy: 'Ananya Rao (Nidadavole)', createdAt: daysAgoIso(5, 10) },
-    { id: uuid(), branchId: 'nidadavole', category: 'Electricity', title: 'APEPDCL Electricity Bill', amount: 3400, paymentMethod: 'UPI', date: dateStrDaysAgo(2), notes: 'AC & lighting', salaryRecordId: null, createdBy: 'Ananya Rao (Nidadavole)', createdAt: daysAgoIso(2, 11) },
-    { id: uuid(), branchId: 'nidadavole', category: 'Products and materials', title: 'Rica Wax & Facial Kits Restock', amount: 5200, paymentMethod: 'Cash', date: dateStrDaysAgo(0), notes: 'Salon consumables', salaryRecordId: null, createdBy: 'Ananya Rao (Nidadavole)', createdAt: daysAgoIso(0, 10) },
-    { id: uuid(), branchId: 'tadepalligudem', category: 'Shop rent', title: 'Monthly Studio Rent - Tadepalligudem', amount: 16500, paymentMethod: 'UPI', date: dateStrDaysAgo(5), notes: 'December rent', salaryRecordId: null, createdBy: 'Divya Sharma (Tadepalligudem)', createdAt: daysAgoIso(5, 10) },
-    { id: uuid(), branchId: 'tadepalligudem', category: 'Marketing', title: 'Bridal Instagram Reels Campaign', amount: 2500, paymentMethod: 'Card', date: dateStrDaysAgo(3), notes: 'Local women targeting', salaryRecordId: null, createdBy: 'Divya Sharma (Tadepalligudem)', createdAt: daysAgoIso(3, 15) },
-    { id: uuid(), branchId: 'tadepalligudem', category: 'Internet and software', title: 'Fiber Wi-Fi & POS Cloud', amount: 1200, paymentMethod: 'UPI', date: dateStrDaysAgo(1), notes: 'Monthly broadband', salaryRecordId: null, createdBy: 'Divya Sharma (Tadepalligudem)', createdAt: daysAgoIso(1, 12) },
-  ];
-  await db.insertMany('expenses', expenses);
-
-  // Inventory
-  const inventoryDocs = [
-    { id: uuid(), branchId: 'nidadavole', name: 'O3+ Bridal Gold Facial Kit', category: 'Skincare Consumables', sku: 'INV-NID-01', quantity: 14, unit: 'kits', reorderLevel: 5, costPrice: 1250, sellingPrice: 0, supplierName: 'Vijaya Beauty Distributors', supplierPhone: '9848055111', lastRestockedAt: daysAgoIso(3) },
-    { id: uuid(), branchId: 'nidadavole', name: 'Rica White Chocolate Wax (800ml)', category: 'Waxing Supplies', sku: 'INV-NID-02', quantity: 4, unit: 'tins', reorderLevel: 6, costPrice: 780, sellingPrice: 0, supplierName: 'Vijaya Beauty Distributors', supplierPhone: '9848055111', lastRestockedAt: daysAgoIso(10) },
-    { id: uuid(), branchId: 'nidadavole', name: 'Glow & Go Argan Silk Serum', category: 'Retail Products', sku: 'INV-NID-03', quantity: 18, unit: 'bottles', reorderLevel: 5, costPrice: 420, sellingPrice: 790, supplierName: 'Luxe Care Imports', supplierPhone: '9848066222', lastRestockedAt: daysAgoIso(2) },
-    { id: uuid(), branchId: 'tadepalligudem', name: 'MAC HD Studio Foundation Set', category: 'Makeup Kit', sku: 'INV-TPG-01', quantity: 8, unit: 'bottles', reorderLevel: 4, costPrice: 2100, sellingPrice: 0, supplierName: 'Glam Pro Wholesale', supplierPhone: '9848077333', lastRestockedAt: daysAgoIso(4) },
-    { id: uuid(), branchId: 'tadepalligudem', name: 'UV Gel Nail Polish Palette (24 Shades)', category: 'Nail Studio', sku: 'INV-TPG-02', quantity: 3, unit: 'sets', reorderLevel: 4, costPrice: 1600, sellingPrice: 0, supplierName: 'Glam Pro Wholesale', supplierPhone: '9848077333', lastRestockedAt: daysAgoIso(9) },
-    { id: uuid(), branchId: 'tadepalligudem', name: 'Rosehip & Gold Glow Face Oil', category: 'Retail Products', sku: 'INV-TPG-03', quantity: 12, unit: 'bottles', reorderLevel: 5, costPrice: 600, sellingPrice: 1150, supplierName: 'Luxe Care Imports', supplierPhone: '9848066222', lastRestockedAt: daysAgoIso(1) },
-  ];
-  await db.insertMany('inventory', inventoryDocs);
+  // Start fresh with 0 expenses and 0 inventory/restock records
+  await db.insertMany('expenses', []);
+  await db.insertMany('inventory', []);
 
   await db.insert('auditLogs', {
     id: uuid(),
