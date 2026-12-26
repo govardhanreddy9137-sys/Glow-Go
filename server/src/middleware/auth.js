@@ -12,20 +12,35 @@ export function signToken(user) {
       email: user.email,
       role: user.role,
       branchId: user.branchId,
+      tv: Number(user.tokenVersion || 0),
     },
     JWT_SECRET,
     { expiresIn: '7d' }
   );
 }
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) {
     return res.status(401).json({ error: 'Authentication required' });
   }
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const liveUser = await db.findOne('users', { id: decoded.id });
+    if (!liveUser || liveUser.isActive === false) {
+      return res.status(401).json({ error: 'Account no longer active' });
+    }
+    if (Number(decoded.tv || 0) !== Number(liveUser.tokenVersion || 0)) {
+      return res.status(401).json({ error: 'Password was changed. Please sign in with the new password.' });
+    }
+    req.user = {
+      id: liveUser.id,
+      name: liveUser.name,
+      email: liveUser.email,
+      role: liveUser.role,
+      branchId: liveUser.branchId,
+    };
     return next();
   } catch {
     return res.status(401).json({ error: 'Invalid or expired session token' });

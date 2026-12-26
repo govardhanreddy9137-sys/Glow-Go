@@ -292,16 +292,46 @@ router.patch('/users/:id/password', requireAuth, requireSuperAdmin, async (req, 
     if (!target) return res.status(404).json({ error: 'User account not found' });
 
     const passwordHash = await bcrypt.hash(String(newPassword).trim(), 10);
-    await db.updateOne('users', { id: target.id }, { passwordHash });
+    const nextVersion = Number(target.tokenVersion || 0) + 1;
+    await db.updateOne('users', { id: target.id }, { passwordHash, tokenVersion: nextVersion });
     await logAudit({
       req,
       branchId: target.branchId || 'global',
       action: 'CHANGE_PASSWORD',
       entity: 'user',
       entityId: target.id,
-      details: `Super Admin updated password for ${target.email}`,
+      details: `Super Admin updated password for ${target.email} (old sessions signed out)`,
     });
     return res.json({ updated: true, email: target.email });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Change ALL portal account passwords at once (Super Admin only)
+router.patch('/users-password-all', requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const { newPassword } = req.body;
+    if (!newPassword || String(newPassword).trim().length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters' });
+    }
+    const passwordHash = await bcrypt.hash(String(newPassword).trim(), 10);
+    const allUsers = await db.find('users', {});
+    for (const u of allUsers) {
+      await db.updateOne('users', { id: u.id }, {
+        passwordHash,
+        tokenVersion: Number(u.tokenVersion || 0) + 1,
+      });
+    }
+    await logAudit({
+      req,
+      branchId: 'global',
+      action: 'CHANGE_ALL_PASSWORDS',
+      entity: 'user',
+      entityId: 'all',
+      details: `Super Admin updated passwords for all ${allUsers.length} portal accounts`,
+    });
+    return res.json({ updatedCount: allUsers.length });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

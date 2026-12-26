@@ -22,6 +22,7 @@ const userSchema = new mongoose.Schema({
   role: { type: String, enum: ['superadmin', 'branch_admin', 'staff'] },
   branchId: { type: String, default: null },
   phone: String,
+  tokenVersion: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 
