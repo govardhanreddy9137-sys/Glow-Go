@@ -41,6 +41,8 @@ export const BRANCH_REVIEW_URL_FIXES = {
   tadepalligudem: 'https://maps.app.goo.gl/JSowtKnrsv4rcpMU7',
 };
 
+export const STUDIO_PHONE = '+91 79938 52999';
+
 export { LADIES_SERVICES_CATALOG };
 
 export async function backfillServiceImages() {
@@ -48,6 +50,12 @@ export async function backfillServiceImages() {
     const br = await db.findOne('branches', { id: brId });
     if (br && (br.address || '').includes('Gold Plaza') || (br && (br.address || '').includes('Pearl Arcade'))) {
       await db.updateOne('branches', { id: brId }, { address: addr });
+    }
+  }
+  for (const brId of ['nidadavole', 'tadepalligudem']) {
+    const br = await db.findOne('branches', { id: brId });
+    if (br && (!br.phone || br.phone.includes('98480'))) {
+      await db.updateOne('branches', { id: brId }, { phone: STUDIO_PHONE });
     }
   }
   for (const [brId, url] of Object.entries(BRANCH_REVIEW_URL_FIXES)) {
@@ -270,7 +278,7 @@ export async function seedIfEmpty() {
       name: 'Glow & Go Studio – Nidadavole',
       shortName: 'Nidadavole',
       address: 'Old Ravindrabharathi School Building, 1st Floor, Nidadavole, AP 534301',
-      phone: '+91 98480 11223',
+      phone: '+91 79938 52999',
       gstin: '37AABCG8821N1Z5',
       googleReviewUrl: 'https://maps.app.goo.gl/GAXwwUDLo6a75SBB6',
       invoicePrefix: 'GG-NID',
@@ -284,7 +292,7 @@ export async function seedIfEmpty() {
       name: 'Glow & Go Studio – Tadepalligudem',
       shortName: 'Tadepalligudem',
       address: 'Bhupals Plazza, Second Floor, Upstairs of KFC, Near GV Mall, Tadepalligudem, AP 534101',
-      phone: '+91 98480 44556',
+      phone: '+91 79938 52999',
       gstin: '37AABCG8821T1Z2',
       googleReviewUrl: 'https://maps.app.goo.gl/JSowtKnrsv4rcpMU7',
       invoicePrefix: 'GG-TPG',
@@ -306,7 +314,7 @@ export async function seedIfEmpty() {
       passwordHash: superHash,
       role: 'superadmin',
       branchId: null,
-      phone: '+91 98480 00001',
+      phone: '+91 79938 52999',
       isActive: true,
     },
     {
@@ -316,7 +324,7 @@ export async function seedIfEmpty() {
       passwordHash: branchHash,
       role: 'branch_admin',
       branchId: 'nidadavole',
-      phone: '+91 98480 11223',
+      phone: '+91 79938 52999',
       isActive: true,
     },
     {
@@ -326,7 +334,7 @@ export async function seedIfEmpty() {
       passwordHash: branchHash,
       role: 'branch_admin',
       branchId: 'tadepalligudem',
-      phone: '+91 98480 44556',
+      phone: '+91 79938 52999',
       isActive: true,
     },
   ]);

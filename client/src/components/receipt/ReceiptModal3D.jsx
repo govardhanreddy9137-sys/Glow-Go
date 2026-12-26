@@ -97,32 +97,6 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
     executeWhatsAppShare(cleanPhone);
   };
 
-  const shareSingleFile = async (kind) => {
-    const file = kind === 'photo' ? cachedFilesRef.current.photoFile : cachedFilesRef.current.pdfFile;
-    const message = buildWhatsAppMessage(bill, branch, shareUrl);
-    if (file && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          title: `Glow & Go Receipt ${bill.billNo}`,
-          text: message,
-          files: [file],
-        });
-        await logShareAttempt(bill.customerPhone || phoneInput || '', `native_${kind}_share`);
-        setShareNote(`Receipt ${kind === 'photo' ? 'Photo (PNG)' : 'PDF'} shared!`);
-        return;
-      } catch (err) {
-        if (err?.name === 'AbortError') return;
-      }
-    }
-    if (kind === 'photo') {
-      await downloadReceiptPhoto(receiptCaptureRef.current, bill.billNo);
-      setShareNote('Receipt Photo (PNG) downloaded — attach it in WhatsApp!');
-    } else {
-      await downloadReceiptPdf(bill, branch, format);
-      setShareNote('Receipt PDF downloaded — attach it in WhatsApp!');
-    }
-  };
-
   const executeWhatsAppShare = async (rawPhone) => {
     const digits = rawPhone.replace(/\D/g, '');
     if (digits.length < 10) {
@@ -513,7 +487,7 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
                 </div>
                 <h4 className="font-display text-xl font-bold text-ivory">Share Photo &amp; PDF on WhatsApp</h4>
                 <p className="text-xs text-ivory/65">
-                  Sends Receipt Photo (PNG) + PDF invoice + link via mobile share or WhatsApp Web.
+                  Sends Receipt Matter + Google Maps Review Link + PDF + Photo together in one tap.
                 </p>
 
                 {!askPhone ? (
@@ -524,10 +498,10 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
                   >
                     <MessageCircle className="w-5 h-5" />
                     {sharingBusy
-                      ? 'Preparing Photo & PDF...'
+                      ? 'Preparing PDF & Photo...'
                       : bill.customerPhone
-                      ? `Share Photo + PDF (${bill.customerPhone})`
-                      : 'Share Photo + PDF on WhatsApp'}
+                      ? `Share on WhatsApp (${bill.customerPhone})`
+                      : 'Share on WhatsApp (All in One)'}
                   </button>
                 ) : (
                   <div className="space-y-2.5 bg-[#0b0b0f] p-3.5 rounded-xl border border-emerald-400/40">
@@ -561,23 +535,6 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
                 )}
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    onClick={() => shareSingleFile('pdf')}
-                    className="py-2 px-3 rounded-xl bg-champagne-500/10 hover:bg-champagne-500/20 border border-champagne-400/35 text-xs text-champagne-200 flex items-center justify-center gap-1.5 transition"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    Share PDF Only
-                  </button>
-                  <button
-                    onClick={() => shareSingleFile('photo')}
-                    className="py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/35 text-xs text-emerald-200 flex items-center justify-center gap-1.5 transition"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    Share Photo Only
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={handleCopyPhoto}
                     className="py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-champagne-200 flex items-center justify-center gap-1.5 transition"

@@ -432,13 +432,15 @@ export async function downloadPayslipPdf(salary, member, branchName) {
 
 export function buildWhatsAppMessage(bill, branch, shareUrl) {
   const branchName = branch?.shortName || bill.branchId;
+  const studioPhone = branch?.phone || '+91 79938 52999';
   const lines = [
     '✨ *GLOW & GO BEAUTY STUDIO*',
     'Thank you for visiting us! 💖',
     '',
-    'Your payment receipt (Photo & PDF) is ready.',
+    'Your payment receipt (PDF & Photo) is attached.',
     '',
     `🏢 *Branch:* ${branchName}`,
+    `📞 *Contact:* ${studioPhone}`,
     `🧾 *Bill No:* ${bill.billNo}`,
     `💰 *Total:* ₹${Number(bill.totalAmount || 0).toLocaleString('en-IN')}`,
     `💳 *Payment:* ${bill.paymentMethod}`,
