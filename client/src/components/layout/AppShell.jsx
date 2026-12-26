@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -50,7 +50,7 @@ export default function AppShell({ children }) {
   ]);
   const location = useLocation();
 
-  useEffect(() => {
+  const fetchNotifications = useCallback(() => {
     if (!user) return;
     apiRequest(`/customers/celebrations?branchId=${activeBranchId}`)
       .then((res) => {
@@ -91,16 +91,32 @@ export default function AppShell({ children }) {
             unread: true,
           });
         }
+        for (const act of res?.recentActivity || []) {
+          alerts.push({
+            id: act.id,
+            title: act.title,
+            message: act.message,
+            time: act.time,
+            unread: false,
+          });
+        }
         if (alerts.length > 0) {
           setNotifications((prev) => {
             const existingIds = new Set(prev.map((p) => p.id));
             const fresh = alerts.filter((a) => !existingIds.has(a.id));
-            return [...fresh, ...prev].slice(0, 25);
+            if (fresh.length === 0) return prev;
+            return [...fresh, ...prev].slice(0, 30);
           });
         }
       })
       .catch(() => {});
   }, [user, activeBranchId]);
+
+  useEffect(() => {
+    fetchNotifications();
+    const timer = setInterval(fetchNotifications, 30000);
+    return () => clearInterval(timer);
+  }, [fetchNotifications]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -435,6 +451,7 @@ export default function AppShell({ children }) {
             <button
               onClick={() => {
                 setNotifOpen((v) => !v);
+                fetchNotifications();
                 setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
               }}
               className="relative p-2 rounded-xl bg-[#14141a] border border-champagne-500/20 text-champagne-300 hover:border-champagne-400/50 transition"

@@ -34,7 +34,15 @@ router.get('/', requireAuth, async (req, res) => {
   try {
     const branchId = resolveBranchScope(req, { allowAll: true });
     const filter = branchId === 'all' ? {} : { branchId };
-    let bills = await db.find('bills', filter, (a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const [rawBills, customers] = await Promise.all([
+      db.find('bills', filter, (a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+      db.find('customers', filter),
+    ]);
+    const custMap = new Map(customers.map((c) => [c.id, c]));
+    let bills = rawBills.map((b) => {
+      const cust = b.customerId ? custMap.get(b.customerId) : null;
+      return cust ? { ...b, customerCode: cust.customerCode || '' } : b;
+    });
     const { search, status, paymentMethod, date } = req.query;
     if (status && status !== 'All') {
       bills = bills.filter((b) => b.paymentStatus === status);
@@ -46,13 +54,16 @@ router.get('/', requireAuth, async (req, res) => {
       bills = bills.filter((b) => (b.createdAt || '').slice(0, 10) === date);
     }
     if (search) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       bills = bills.filter(
         (b) =>
-          b.billNo.toLowerCase().includes(q) ||
+          (b.billNo || '').toLowerCase().includes(q) ||
+          (b.id || '').toLowerCase().includes(q) ||
+          (b.customerId || '').toLowerCase().includes(q) ||
+          (b.customerCode || '').toLowerCase().includes(q) ||
           (b.customerName || '').toLowerCase().includes(q) ||
           (b.customerPhone || '').toLowerCase().includes(q) ||
-          (b.items || []).some((i) => i.name.toLowerCase().includes(q))
+          (b.items || []).some((i) => (i.name || '').toLowerCase().includes(q))
       );
     }
     return res.json(bills);

@@ -10,7 +10,11 @@ router.get('/celebrations', requireAuth, async (req, res) => {
   try {
     const branchId = resolveBranchScope(req, { allowAll: true });
     const filter = branchId === 'all' ? {} : { branchId };
-    const customers = await db.find('customers', filter);
+    const [customers, recentBills, recentAppts] = await Promise.all([
+      db.find('customers', filter),
+      db.find('bills', filter, (a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+      db.find('appointments', filter, (a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date)),
+    ]);
 
     const now = new Date();
     const yst = new Date(now);
@@ -47,7 +51,39 @@ router.get('/celebrations', requireAuth, async (req, res) => {
       }
     }
 
-    return res.json({ yesterday, today, tomorrow, total: yesterday.length + today.length + tomorrow.length });
+    const todayIsoDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const recentActivity = [];
+    for (const b of recentBills.slice(0, 8)) {
+      const bDate = (b.createdAt || '').slice(0, 10);
+      recentActivity.push({
+        id: `bill-${b.id}`,
+        branchId: b.branchId,
+        type: 'bill',
+        title: bDate === todayIsoDate ? `New Bill (${b.branchId})` : `Recent Bill (${b.branchId})`,
+        message: `${b.billNo} · ${b.customerName || 'Walk-in'} · ₹${Number(b.totalAmount || 0).toLocaleString('en-IN')} (${b.paymentMethod})`,
+        time: b.createdAt ? new Date(b.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'Recent',
+        createdAt: b.createdAt || '',
+      });
+    }
+    for (const a of recentAppts.filter((x) => x.date >= todayIsoDate && x.status !== 'Billed' && x.status !== 'Cancelled').slice(0, 5)) {
+      recentActivity.push({
+        id: `appt-${a.id}`,
+        branchId: a.branchId,
+        type: 'booking',
+        title: `Booking ${a.date === todayIsoDate ? 'Today' : a.date} (${a.branchId})`,
+        message: `${a.customerName || 'Guest'} · ${a.timeSlot || ''} · ${(a.services || []).map((s) => s.name).join(', ')}`,
+        time: a.timeSlot || a.date,
+        createdAt: a.createdAt || a.date,
+      });
+    }
+
+    return res.json({
+      yesterday,
+      today,
+      tomorrow,
+      recentActivity,
+      total: yesterday.length + today.length + tomorrow.length + recentActivity.length,
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
