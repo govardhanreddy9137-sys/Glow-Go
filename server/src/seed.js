@@ -31,7 +31,20 @@ export function resolveDefaultServiceImage(name = '', category = '') {
   return '/images/services/party-makeup.jpg';
 }
 
+export const BRANCH_ADDRESS_FIXES = {
+  nidadavole: 'Old Ravindrabharathi School Building, 1st Floor, Nidadavole, AP 534301',
+  tadepalligudem: 'Bhupals Plazza, Second Floor, Upstairs of KFC, Near GV Mall, Tadepalligudem, AP 534101',
+};
+
+export { LADIES_SERVICES_CATALOG };
+
 export async function backfillServiceImages() {
+  for (const [brId, addr] of Object.entries(BRANCH_ADDRESS_FIXES)) {
+    const br = await db.findOne('branches', { id: brId });
+    if (br && (br.address || '').includes('Gold Plaza') || (br && (br.address || '').includes('Pearl Arcade'))) {
+      await db.updateOne('branches', { id: brId }, { address: addr });
+    }
+  }
   const services = await db.find('services', {});
   for (const svc of services) {
     if (!svc.image || (svc.category === 'Makeup Services' && !svc.name.toLowerCase().includes('royal bridal') && !svc.image.startsWith('/uploads/'))) {
@@ -245,7 +258,7 @@ export async function seedIfEmpty() {
       code: 'NID',
       name: 'Glow & Go Studio – Nidadavole',
       shortName: 'Nidadavole',
-      address: '2nd Floor, Gold Plaza, Main Road, Nidadavole, AP 534301',
+      address: 'Old Ravindrabharathi School Building, 1st Floor, Nidadavole, AP 534301',
       phone: '+91 98480 11223',
       gstin: '37AABCG8821N1Z5',
       invoicePrefix: 'GG-NID',
@@ -258,7 +271,7 @@ export async function seedIfEmpty() {
       code: 'TPG',
       name: 'Glow & Go Studio – Tadepalligudem',
       shortName: 'Tadepalligudem',
-      address: '1st Floor, Pearl Arcade, Town Hall Road, Tadepalligudem, AP 534101',
+      address: 'Bhupals Plazza, Second Floor, Upstairs of KFC, Near GV Mall, Tadepalligudem, AP 534101',
       phone: '+91 98480 44556',
       gstin: '37AABCG8821T1Z2',
       invoicePrefix: 'GG-TPG',
@@ -341,20 +354,8 @@ export async function seedIfEmpty() {
   ];
   await db.insertMany('staff', staffDocs);
 
-  // Attendance for today and yesterday
-  const todayStr = dateStrDaysAgo(0);
-  const yestStr = dateStrDaysAgo(1);
-  const attendanceDocs = [
-    { id: uuid(), branchId: 'nidadavole', staffId: 'stf-nid-1', date: todayStr, status: 'Present', checkIn: '09:30', checkOut: '', isLate: false, overtimeHours: 1, notes: 'Bridal morning slot' },
-    { id: uuid(), branchId: 'nidadavole', staffId: 'stf-nid-2', date: todayStr, status: 'Present', checkIn: '09:45', checkOut: '', isLate: false, overtimeHours: 0, notes: '' },
-    { id: uuid(), branchId: 'nidadavole', staffId: 'stf-nid-3', date: todayStr, status: 'Present', checkIn: '10:15', checkOut: '', isLate: true, overtimeHours: 0, notes: '15 mins late' },
-    { id: uuid(), branchId: 'tadepalligudem', staffId: 'stf-tpg-1', date: todayStr, status: 'Present', checkIn: '09:35', checkOut: '', isLate: false, overtimeHours: 0.5, notes: '' },
-    { id: uuid(), branchId: 'tadepalligudem', staffId: 'stf-tpg-2', date: todayStr, status: 'Present', checkIn: '09:50', checkOut: '', isLate: false, overtimeHours: 0, notes: '' },
-    { id: uuid(), branchId: 'tadepalligudem', staffId: 'stf-tpg-3', date: todayStr, status: 'Leave', checkIn: '', checkOut: '', isLate: false, overtimeHours: 0, notes: 'Family function' },
-    { id: uuid(), branchId: 'nidadavole', staffId: 'stf-nid-1', date: yestStr, status: 'Present', checkIn: '09:30', checkOut: '20:30', isLate: false, overtimeHours: 1.5, notes: '' },
-    { id: uuid(), branchId: 'tadepalligudem', staffId: 'stf-tpg-1', date: yestStr, status: 'Present', checkIn: '09:30', checkOut: '20:00', isLate: false, overtimeHours: 1, notes: '' },
-  ];
-  await db.insertMany('attendance', attendanceDocs);
+  // Start fresh with 0 attendance records
+  await db.insertMany('attendance', []);
 
   // Start with 0 bills (₹0 income) — live bills will populate revenue
   const sampleBills = [];

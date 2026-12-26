@@ -47,6 +47,8 @@ export default function InventoryCustomersPage() {
   const [custForm, setCustForm] = useState({
     name: '',
     phone: '',
+    birthday: '',
+    anniversary: '',
     notes: '',
   });
 
@@ -165,7 +167,7 @@ export default function InventoryCustomersPage() {
         method: 'POST',
         body: JSON.stringify({ ...custForm, branchId: writableBranchId }),
       });
-      setCustForm({ name: '', phone: '', notes: '' });
+      setCustForm({ name: '', phone: '', birthday: '', anniversary: '', notes: '' });
       loadData();
     } catch (err) {
       alert(err.message);
@@ -470,6 +472,26 @@ export default function InventoryCustomersPage() {
               placeholder="Mobile Number"
               className="w-full px-3 py-2.5 rounded-xl bg-velvet border border-white/15 text-ivory"
             />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-ivory/60 mb-1">Birthday (Optional)</label>
+                <input
+                  type="date"
+                  value={custForm.birthday}
+                  onChange={(e) => setCustForm({ ...custForm, birthday: e.target.value })}
+                  className="w-full px-2.5 py-2 rounded-xl bg-velvet border border-white/15 text-ivory"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-ivory/60 mb-1">Anniversary (Optional)</label>
+                <input
+                  type="date"
+                  value={custForm.anniversary}
+                  onChange={(e) => setCustForm({ ...custForm, anniversary: e.target.value })}
+                  className="w-full px-2.5 py-2 rounded-xl bg-velvet border border-white/15 text-ivory"
+                />
+              </div>
+            </div>
             <input
               value={custForm.notes}
               onChange={(e) => setCustForm({ ...custForm, notes: e.target.value })}
@@ -482,47 +504,82 @@ export default function InventoryCustomersPage() {
           </form>
 
           <div className="lg:col-span-8 space-y-3">
-            {customers.map((c) => (
-              <div key={c.id} className="glass-card-3d p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div>
-                  <p className="font-bold text-sm text-ivory">
-                    {c.name} <span className="text-[11px] text-champagne-300">({c.customerCode})</span>
-                  </p>
-                  <p className="text-ivory/60 mt-0.5">
-                    {c.phone || 'No mobile'} · {c.branchId} {c.notes ? `· ${c.notes}` : ''}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <p className="font-bold text-champagne-200">{formatINR(c.totalSpent)}</p>
-                    <p className="text-[11px] text-ivory/55">{c.visitsCount || 0} visits</p>
+            {customers.map((c) => {
+              const todayMD = new Date().toISOString().slice(5, 10);
+              const isBday = c.birthday && c.birthday.slice(5, 10) === todayMD;
+              const isAnniv = c.anniversary && c.anniversary.slice(5, 10) === todayMD;
+              return (
+                <div key={c.id} className={`glass-card-3d p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs ${isBday || isAnniv ? 'border-champagne-400/70' : ''}`}>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-sm text-ivory">
+                        {c.name} <span className="text-[11px] text-champagne-300">({c.customerCode})</span>
+                      </p>
+                      {isBday && (
+                        <span className="px-2 py-0.5 rounded-full bg-blush-400/20 border border-blush-300/40 text-blush-200 text-[10px] font-bold">
+                          🎂 Birthday Today!
+                        </span>
+                      )}
+                      {isAnniv && (
+                        <span className="px-2 py-0.5 rounded-full bg-champagne-500/20 border border-champagne-400/40 text-champagne-200 text-[10px] font-bold">
+                          💖 Anniversary Today!
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-ivory/60 mt-0.5">
+                      {c.phone || 'No mobile'} · {c.branchId}
+                      {c.birthday ? ` · Bday: ${c.birthday}` : ''}
+                      {c.anniversary ? ` · Anniv: ${c.anniversary}` : ''}
+                      {c.notes ? ` · ${c.notes}` : ''}
+                    </p>
                   </div>
-                  <button
-                    onClick={() => viewHistory(c.id)}
-                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-ivory flex items-center gap-1"
-                  >
-                    <History className="w-3.5 h-3.5" /> History
-                  </button>
-                  {user?.role === 'superadmin' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="text-right mr-1">
+                      <p className="font-bold text-champagne-200">{formatINR(c.totalSpent)}</p>
+                      <p className="text-[11px] text-ivory/55">{c.visitsCount || 0} visits</p>
+                    </div>
+                    {c.phone && (c.birthday || c.anniversary) && (
+                      <button
+                        onClick={() => {
+                          const d = c.phone.replace(/\D/g, '');
+                          const intl = d.length === 10 ? `91${d}` : d;
+                          const occasion = isAnniv ? 'Happy Anniversary 💖' : 'Happy Birthday 🎂';
+                          const msg = `✨ *GLOW & GO BEAUTY STUDIO*\n\n${occasion}, *${c.name}*! 💐\nCelebrate with us and enjoy *15% OFF* on any Facial, Hair Spa or Bridal Makeover this week!\n\nBook your luxury slot today! ✨`;
+                          window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                        }}
+                        className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 font-semibold flex items-center gap-1"
+                        title="Send 15% Off WhatsApp Wish"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" /> Wish 15% Off
+                      </button>
+                    )}
                     <button
-                      onClick={async () => {
-                        if (!window.confirm(`Delete guest "${c.name}"?`)) return;
-                        try {
-                          await apiRequest(`/customers/${c.id}`, { method: 'DELETE' });
-                          loadData();
-                        } catch (err) {
-                          alert(err.message);
-                        }
-                      }}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300"
-                      title="Delete Guest (Super Admin)"
+                      onClick={() => viewHistory(c.id)}
+                      className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-ivory flex items-center gap-1"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <History className="w-3.5 h-3.5" /> History
                     </button>
-                  )}
+                    {user?.role === 'superadmin' && (
+                      <button
+                        onClick={async () => {
+                          if (!window.confirm(`Delete guest "${c.name}"?`)) return;
+                          try {
+                            await apiRequest(`/customers/${c.id}`, { method: 'DELETE' });
+                            loadData();
+                          } catch (err) {
+                            alert(err.message);
+                          }
+                        }}
+                        className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300"
+                        title="Delete Guest (Super Admin)"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
 
             {custHistory && (
               <div className="glass-panel rounded-2xl p-4 space-y-2 text-xs">

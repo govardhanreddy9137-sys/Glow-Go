@@ -111,3 +111,60 @@ export function exportExcelWorkbook({ branchLabel, bills, expenses, staff }) {
 
   XLSX.writeFile(wb, `glow-and-go-${branchLabel.toLowerCase().replace(/\s+/g, '-')}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
+
+export function downloadDailyClosingPdf({ closing, bills = [], staff = [], attendance = [] }) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const w = doc.internal.pageSize.getWidth();
+  doc.setFillColor(10, 10, 14);
+  doc.rect(0, 0, w, 34, 'F');
+  doc.setFillColor(230, 179, 75);
+  doc.rect(0, 32.5, w, 1.5, 'F');
+
+  doc.setTextColor(243, 201, 105);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.text('GLOW & GO — END-OF-DAY CLOSING REPORT', 14, 15);
+  doc.setTextColor(255, 248, 243);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text(`Branch: ${closing.branchId}  |  Date: ${closing.date}  |  Closed By: ${closing.closedBy || 'Admin'}`, 14, 24);
+
+  autoTable(doc, {
+    startY: 42,
+    head: [['Cash & Sales Reconciliation', 'Amount (INR)']],
+    body: [
+      ['Opening Cash in Drawer', `Rs. ${Number(closing.openingCash || 0).toLocaleString('en-IN')}`],
+      ['Cash Sales', `Rs. ${Number(closing.cashSales || 0).toLocaleString('en-IN')}`],
+      ['UPI Sales', `Rs. ${Number(closing.upiSales || 0).toLocaleString('en-IN')}`],
+      ['Card Sales', `Rs. ${Number(closing.cardSales || 0).toLocaleString('en-IN')}`],
+      ['Total Sales', `Rs. ${(Number(closing.cashSales || 0) + Number(closing.upiSales || 0) + Number(closing.cardSales || 0)).toLocaleString('en-IN')}`],
+      ['Cash Expenses Paid', `Rs. ${Number(closing.cashExpenses || 0).toLocaleString('en-IN')}`],
+      ['Expected Cash in Drawer', `Rs. ${Number(closing.expectedCash || 0).toLocaleString('en-IN')}`],
+      ['Actual Cash Counted', `Rs. ${Number(closing.actualCash || 0).toLocaleString('en-IN')}`],
+      ['Variance', `Rs. ${Number(closing.variance || 0).toLocaleString('en-IN')}`],
+    ],
+    headStyles: { fillColor: [14, 14, 18], textColor: [243, 201, 105] },
+  });
+
+  const dayBills = bills.filter((b) => (b.createdAt || '').slice(0, 10) === closing.date);
+  const dayAtt = attendance.filter((a) => a.date === closing.date);
+  const presentCnt = dayAtt.filter((a) => a.status === 'Present').length;
+  const leaveCnt = dayAtt.filter((a) => a.status === 'Leave' || a.status === 'Absent').length;
+  const weekOffCnt = dayAtt.filter((a) => a.status === 'Week-Off').length;
+
+  autoTable(doc, {
+    startY: doc.lastAutoTable.finalY + 8,
+    head: [['Daily Operations Summary', 'Count / Details']],
+    body: [
+      ['Total Bills Generated', String(dayBills.length)],
+      ['Active Staff Count', String(staff.length)],
+      ['Present Today', String(presentCnt)],
+      ['On Leave / Absent', String(leaveCnt)],
+      ['Week-Off', String(weekOffCnt)],
+      ['Notes', closing.notes || '-'],
+    ],
+    headStyles: { fillColor: [14, 14, 18], textColor: [243, 201, 105] },
+  });
+
+  doc.save(`EOD-Closing-${closing.branchId}-${closing.date}.pdf`);
+}

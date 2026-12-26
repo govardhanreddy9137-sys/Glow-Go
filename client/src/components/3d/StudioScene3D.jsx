@@ -216,23 +216,23 @@ export function Donut3DScene({ data = [] }) {
 }
 
 export function Tilt3DCard({ children, className = '', onClick }) {
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, lift: 0 });
 
   const handleMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -py * 8, ry: px * 8 });
+    setTilt({ rx: -py * 11, ry: px * 11, lift: -4 });
   };
 
   return (
     <motion.div
       onMouseMove={handleMove}
-      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
+      onMouseLeave={() => setTilt({ rx: 0, ry: 0, lift: 0 })}
       onClick={onClick}
-      animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
-      transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-      style={{ transformStyle: 'preserve-3d', perspective: 900 }}
+      animate={{ rotateX: tilt.rx, rotateY: tilt.ry, y: tilt.lift }}
+      transition={{ type: 'spring', stiffness: 280, damping: 20 }}
+      style={{ transformStyle: 'preserve-3d', perspective: 1000 }}
       className={`glass-card-3d rounded-2xl ${className}`}
     >
       {children}

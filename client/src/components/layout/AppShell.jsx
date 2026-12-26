@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { apiRequest } from '../../lib/api';
 import { getSocket } from '../../lib/socket';
 
 const NAV_ITEMS = [
@@ -48,6 +49,58 @@ export default function AppShell({ children }) {
     },
   ]);
   const location = useLocation();
+
+  useEffect(() => {
+    if (!user) return;
+    apiRequest(`/customers/celebrations?branchId=${activeBranchId}`)
+      .then((res) => {
+        const alerts = [];
+        for (const c of res?.yesterday || []) {
+          alerts.push({
+            id: `cel-yst-${c.id}`,
+            title: `Yesterday: ${c.occasion} (${c.branchId})`,
+            message: `${c.name}'s ${c.occasion} was yesterday — send a belated 15% OFF offer!`,
+            time: 'Yesterday',
+            phone: c.phone,
+            guestName: c.name,
+            occasion: c.occasion,
+            unread: true,
+          });
+        }
+        for (const c of res?.today || []) {
+          alerts.push({
+            id: `cel-tdy-${c.id}`,
+            title: `Today: ${c.occasion} (${c.branchId})`,
+            message: `${c.name}'s ${c.occasion} is TODAY!`,
+            time: 'Today',
+            phone: c.phone,
+            guestName: c.name,
+            occasion: c.occasion,
+            unread: true,
+          });
+        }
+        for (const c of res?.tomorrow || []) {
+          alerts.push({
+            id: `cel-tmr-${c.id}`,
+            title: `Tomorrow: ${c.occasion} (${c.branchId})`,
+            message: `${c.name}'s ${c.occasion} is tomorrow! Send a 15% OFF offer.`,
+            time: '1 day before',
+            phone: c.phone,
+            guestName: c.name,
+            occasion: c.occasion,
+            unread: true,
+          });
+        }
+        if (alerts.length > 0) {
+          setNotifications((prev) => {
+            const existingIds = new Set(prev.map((p) => p.id));
+            const fresh = alerts.filter((a) => !existingIds.has(a.id));
+            return [...fresh, ...prev].slice(0, 25);
+          });
+        }
+      })
+      .catch(() => {});
+  }, [user, activeBranchId]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -416,12 +469,25 @@ export default function AppShell({ children }) {
                   </div>
                   <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
                     {notifications.map((n) => (
-                      <div key={n.id} className="p-2.5 rounded-xl bg-[#14141a] border border-white/10 text-xs">
+                      <div key={n.id} className="p-2.5 rounded-xl bg-[#14141a] border border-white/10 text-xs space-y-1">
                         <div className="flex justify-between gap-2">
                           <span className="font-semibold text-champagne-200">{n.title}</span>
-                          <span className="text-[10px] text-ivory/45">{n.time}</span>
+                          <span className="text-[10px] text-ivory/45 shrink-0">{n.time}</span>
                         </div>
-                        <p className="text-[11px] text-ivory/70 mt-0.5">{n.message}</p>
+                        <p className="text-[11px] text-ivory/70">{n.message}</p>
+                        {n.phone && n.occasion && (
+                          <button
+                            onClick={() => {
+                              const d = n.phone.replace(/\D/g, '');
+                              const intl = d.length === 10 ? `91${d}` : d;
+                              const msg = `✨ *GLOW & GO BEAUTY STUDIO*\n\nAdvance ${n.occasion === 'Anniversary' ? 'Anniversary 💖' : 'Birthday 🎂'} Wishes, *${n.guestName}*! 💐\nCelebrate with *15% OFF* on Facial, Hair Spa or Bridal Makeover this week!`;
+                              window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                            }}
+                            className="text-[10px] font-bold text-emerald-300 hover:underline"
+                          >
+                            Send 15% Off WhatsApp Wish →
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

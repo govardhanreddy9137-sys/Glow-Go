@@ -3,8 +3,10 @@ import bcrypt from 'bcryptjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { v4 as uuid } from 'uuid';
 import { db, getDbMode } from '../config/db.js';
 import { requireAuth, requireSuperAdmin, resolveBranchScope, logAudit } from '../middleware/auth.js';
+import { LADIES_SERVICES_CATALOG, resolveDefaultServiceImage } from '../seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BACKUPS_DIR = process.env.VERCEL
@@ -56,6 +58,101 @@ router.put('/settings', requireAuth, requireSuperAdmin, async (req, res) => {
       details: 'Updated studio global settings',
     });
     return res.json(updated);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/branches', requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const {
+      shortName,
+      code,
+      address = '',
+      phone = '',
+      gstin = '',
+      openingCash = 5000,
+      adminName = '',
+      adminEmail = '',
+      adminPassword = '',
+    } = req.body;
+
+    if (!shortName || !String(shortName).trim()) {
+      return res.status(400).json({ error: 'Branch name is required' });
+    }
+    const cleanShort = String(shortName).trim();
+    const id = cleanShort.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!id) return res.status(400).json({ error: 'Invalid branch name' });
+
+    const existing = await db.findOne('branches', { id });
+    if (existing) {
+      return res.status(400).json({ error: `Branch "${cleanShort}" already exists` });
+    }
+
+    const cleanCode = (code || cleanShort.slice(0, 3)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'BRN';
+    const branchDoc = await db.insert('branches', {
+      id,
+      code: cleanCode,
+      name: `Glow & Go Studio – ${cleanShort}`,
+      shortName: cleanShort,
+      address: String(address || '').trim(),
+      phone: String(phone || '').trim(),
+      gstin: String(gstin || '').trim(),
+      invoicePrefix: `GG-${cleanCode}`,
+      invoiceCounter: 100,
+      openingCash: Number(openingCash || 5000),
+      isActive: true,
+    });
+
+    // Copy complete ladies beauty services catalogue with photos to the new branch
+    const serviceDocs = LADIES_SERVICES_CATALOG.map((s) => ({
+      id: uuid(),
+      branchId: id,
+      ...s,
+      taxRate: 0,
+      image: resolveDefaultServiceImage(s.name, s.category),
+      isActive: true,
+    }));
+    await db.insertMany('services', serviceDocs);
+
+    // Optionally create a Branch Admin login account
+    let createdAdmin = null;
+    if (adminEmail && String(adminEmail).trim() && adminPassword && String(adminPassword).trim().length >= 6) {
+      const normalizedEmail = String(adminEmail).trim().toLowerCase();
+      const clash = await db.findOne('users', { email: normalizedEmail });
+      if (clash) {
+        return res.status(400).json({ error: 'Branch created, but email is already used by another account', branch: branchDoc });
+      }
+      const passwordHash = await bcrypt.hash(String(adminPassword).trim(), 10);
+      const userDoc = await db.insert('users', {
+        id: `user-${id}-admin`,
+        name: String(adminName || `${cleanShort} Branch Admin`).trim(),
+        email: normalizedEmail,
+        passwordHash,
+        role: 'branch_admin',
+        branchId: id,
+        phone: String(phone || '').trim(),
+        isActive: true,
+      });
+      const { passwordHash: _, ...safe } = userDoc;
+      createdAdmin = safe;
+    }
+
+    await logAudit({
+      req,
+      branchId: id,
+      action: 'CREATE_BRANCH',
+      entity: 'branch',
+      entityId: id,
+      details: `Added new branch ${branchDoc.name} with ${serviceDocs.length} services`,
+    });
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('studio:branch_status', { branchId: id, isActive: true });
+      io.emit('studio:update', { branchId: id, type: 'branch:created' });
+    }
+
+    return res.status(201).json({ branch: branchDoc, servicesAdded: serviceDocs.length, admin: createdAdmin });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

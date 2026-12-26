@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Printer,
@@ -14,12 +14,15 @@ import {
 } from 'lucide-react';
 import { apiRequest, formatDateTime, formatINR } from '../../lib/api';
 import {
+  RECEIPT_FORMATS,
   buildWhatsAppMessage,
   copyReceiptPhotoToClipboard,
   downloadReceiptPdf,
   downloadReceiptPhoto,
+  generateReceiptQrDataUrl,
   getReceiptImageFile,
   getReceiptPdfFile,
+  printReceiptOnePage,
 } from '../../lib/pdfReceipt';
 
 export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onUpdated }) {
@@ -31,11 +34,19 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPhoto, setCopiedPhoto] = useState(false);
   const [sharingBusy, setSharingBusy] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const receiptCaptureRef = useRef(null);
 
-  if (!bill) return null;
+  const shareUrl = `${window.location.origin}/receipt/${initialBill?.billNo || ''}?t=${initialBill?.shareToken || ''}`;
 
-  const shareUrl = `${window.location.origin}/receipt/${bill.billNo}?t=${bill.shareToken || ''}`;
+  useEffect(() => {
+    if (!initialBill?.billNo) return;
+    generateReceiptQrDataUrl(shareUrl).then((url) => {
+      if (url) setQrDataUrl(url);
+    });
+  }, [initialBill?.billNo, shareUrl]);
+
+  if (!bill) return null;
 
   const logShareAttempt = async (phone, method) => {
     try {
@@ -68,43 +79,73 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
     setSharingBusy(true);
     const intlPhone = digits.length === 10 ? `91${digits}` : digits;
     const message = buildWhatsAppMessage(bill, branch, shareUrl);
+    const waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
 
+    // Check if mobile browser supports native multi-file sharing (Photo + PDF directly to WhatsApp)
+    const supportsFileShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function';
+    if (supportsFileShare) {
+      try {
+        const [photoFile, pdfFile] = await Promise.all([
+          getReceiptImageFile(receiptCaptureRef.current, bill.billNo),
+          getReceiptPdfFile(bill, branch),
+        ]);
+        const filesToShare = [photoFile, pdfFile].filter(Boolean);
+        if (filesToShare.length && navigator.canShare({ files: filesToShare })) {
+          await navigator.share({
+            title: `Glow & Go Receipt ${bill.billNo}`,
+            text: message,
+            files: filesToShare,
+          });
+          await logShareAttempt(digits, 'native_photo_and_pdf_share');
+          setAskPhone(false);
+          setShareNote('Receipt Photo + PDF shared directly!');
+          setSharingBusy(false);
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          setSharingBusy(false);
+          return;
+        }
+      }
+    }
+
+    // Try Official WhatsApp Business Cloud API first (when WHATSAPP_TOKEN is configured on server)
     try {
-      const [photoFile, pdfFile] = await Promise.all([
-        getReceiptImageFile(receiptCaptureRef.current, bill.billNo),
-        getReceiptPdfFile(bill, branch),
-      ]);
-      const filesToShare = [photoFile, pdfFile].filter(Boolean);
-
-      if (filesToShare.length && navigator.canShare && navigator.canShare({ files: filesToShare })) {
-        await navigator.share({
-          title: `Glow & Go Receipt ${bill.billNo}`,
-          text: message,
-          files: filesToShare,
-        });
-        await logShareAttempt(digits, 'native_photo_and_pdf_share');
+      const apiRes = await apiRequest(`/bills/${bill.id}/send-whatsapp-api`, {
+        method: 'POST',
+        body: JSON.stringify({ phone: digits, message }),
+      });
+      if (apiRes?.configured && apiRes?.sent) {
+        if (apiRes.bill) {
+          setBill(apiRes.bill);
+          if (onUpdated) onUpdated(apiRes.bill);
+        }
         setAskPhone(false);
-        setShareNote('Receipt Photo + PDF shared via share sheet!');
+        setShareNote(`Receipt sent directly to +${intlPhone} via WhatsApp Business API!`);
         setSharingBusy(false);
         return;
       }
     } catch {
-      // Desktop browsers fall through to download + clipboard + wa.me
+      // Fall back smoothly to direct WhatsApp chat + photo/PDF share
     }
 
-    // Desktop workflow: download Photo & PDF, copy Photo to clipboard so Ctrl+V pastes it in WhatsApp Web, and open WhatsApp
-    const copied = await copyReceiptPhotoToClipboard(receiptCaptureRef.current);
-    await downloadReceiptPhoto(receiptCaptureRef.current, bill.billNo);
-    await downloadReceiptPdf(bill, branch, format);
-
-    const waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
+    // Open that exact contact's WhatsApp chat IMMEDIATELY inside click gesture so browsers never block it
     window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+    // Simultaneously prepare Photo (PNG) + PDF download and copy Photo to clipboard for instant Ctrl+V paste
+    const [copied] = await Promise.all([
+      copyReceiptPhotoToClipboard(receiptCaptureRef.current),
+      downloadReceiptPhoto(receiptCaptureRef.current, bill.billNo),
+      downloadReceiptPdf(bill, branch, format),
+    ]);
+
     await logShareAttempt(digits, 'whatsapp_photo_and_pdf');
     setAskPhone(false);
     setShareNote(
       copied
-        ? `WhatsApp opened for +${intlPhone}! Photo + PDF downloaded & Receipt Photo copied (press Ctrl+V in WhatsApp chat to paste photo).`
-        : `WhatsApp opened for +${intlPhone}! Receipt Photo (PNG) & PDF downloaded — attach them in WhatsApp.`
+        ? `Opened WhatsApp chat for +${intlPhone}! Photo & PDF downloaded and Receipt Photo copied — press Ctrl+V in the chat to send photo & attach PDF.`
+        : `Opened WhatsApp chat for +${intlPhone}! Receipt Photo (PNG) & PDF downloaded — attach both in that chat.`
     );
     setSharingBusy(false);
   };
@@ -168,34 +209,33 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
           <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* LEFT: GOLD-FOIL SALON RECEIPT (Captured as Photo + Printed) */}
             <div className="lg:col-span-7 flex flex-col items-center">
-              <div className="no-print flex items-center gap-2 mb-3 bg-[#101014] p-1 rounded-xl border border-champagne-500/25">
-                <button
-                  onClick={() => setFormat('a4')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    format === 'a4'
-                      ? 'bg-champagne-400 text-obsidian'
-                      : 'text-ivory/70 hover:text-ivory'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" /> A4 Luxury Invoice
-                </button>
-                <button
-                  onClick={() => setFormat('thermal')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    format === 'thermal'
-                      ? 'bg-champagne-400 text-obsidian'
-                      : 'text-ivory/70 hover:text-ivory'
-                  }`}
-                >
-                  <Receipt className="w-3.5 h-3.5" /> Thermal 80mm
-                </button>
+              <div className="no-print flex flex-wrap items-center justify-center gap-2 mb-3 bg-[#101014] p-1 rounded-xl border border-champagne-500/25">
+                {[
+                  { key: 'a4', label: 'A4 Invoice', icon: FileText },
+                  { key: 'thermal80', label: '80mm Thermal', icon: Receipt },
+                ].map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <button
+                      key={opt.key}
+                      onClick={() => setFormat(opt.key)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        format === opt.key
+                          ? 'bg-champagne-400 text-obsidian'
+                          : 'text-ivory/70 hover:text-ivory'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" /> {opt.label}
+                    </button>
+                  );
+                })}
               </div>
 
               <motion.div
                 ref={receiptCaptureRef}
                 layout
                 className={`print-only-container relative bg-[#fcfaf5] text-[#141216] rounded-2xl shadow-[0_25px_65px_-15px_rgba(230,179,75,0.38)] border-[3px] border-champagne-400 overflow-hidden transition-all ${
-                  format === 'thermal' ? 'w-full max-w-[340px]' : 'w-full'
+                  RECEIPT_FORMATS[format]?.previewMaxW || 'w-full'
                 }`}
               >
                 <div className="relative bg-gradient-to-br from-[#070709] via-[#131118] to-[#08070a] text-ivory px-5 py-6 border-b-[4px] border-champagne-400 overflow-hidden">
@@ -362,13 +402,27 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
                   </div>
                 </div>
 
-                <div className="bg-gradient-to-r from-[#070709] via-[#121016] to-[#070709] text-champagne-200/90 px-5 py-3.5 text-center border-t-[3px] border-champagne-400 text-[11px]">
-                  <p className="font-display italic text-base text-champagne-200">
-                    We appreciate your trust and support!
-                  </p>
-                  <p className="text-[10px] text-ivory/65 mt-0.5">
-                    {branch?.phone || ''} · Glow &amp; Go Beauty Studio · Skin | Hair | Makeup | Nails
-                  </p>
+                <div className="bg-gradient-to-r from-[#070709] via-[#121016] to-[#070709] text-champagne-200/90 px-5 py-3.5 border-t-[3px] border-champagne-400 text-[11px] flex items-center justify-between gap-3">
+                  <div className="text-left">
+                    <p className="font-display italic text-base text-champagne-200 leading-tight">
+                      We appreciate your trust and support!
+                    </p>
+                    <p className="text-[10px] text-ivory/65 mt-0.5">
+                      {branch?.phone || ''} · Glow &amp; Go Beauty Studio · Skin | Hair | Makeup | Nails
+                    </p>
+                  </div>
+                  {qrDataUrl && (
+                    <div className="flex flex-col items-center shrink-0">
+                      <img
+                        src={qrDataUrl}
+                        alt="Digital Receipt QR"
+                        className="w-14 h-14 rounded-lg border border-champagne-400/70 bg-[#fcfaf5] p-0.5"
+                      />
+                      <span className="text-[7px] uppercase tracking-wider text-champagne-200/80 mt-0.5">
+                        Scan Receipt
+                      </span>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             </div>
@@ -389,7 +443,7 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                   <button
-                    onClick={() => window.print()}
+                    onClick={() => printReceiptOnePage(receiptCaptureRef.current, format)}
                     className="gold-btn py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs"
                   >
                     <Printer className="w-3.5 h-3.5" /> Print

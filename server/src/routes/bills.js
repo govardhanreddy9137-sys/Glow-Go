@@ -363,6 +363,77 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
+// Official WhatsApp Business Cloud API sender (auto-falls back if credentials aren't configured)
+router.post('/:id/send-whatsapp-api', requireAuth, async (req, res) => {
+  try {
+    const bill = await db.findOne('bills', { id: req.params.id });
+    if (!bill) return res.status(404).json({ error: 'Bill not found' });
+    if (!ensureBranchAccess(req, bill.branchId)) {
+      return res.status(403).json({ error: 'Unauthorized branch access' });
+    }
+    const token = process.env.WHATSAPP_TOKEN;
+    const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    if (!token || !phoneId) {
+      return res.json({ configured: false, sent: false, message: 'WhatsApp Cloud API credentials not set yet.' });
+    }
+
+    const rawPhone = String(req.body.phone || bill.customerPhone || '').replace(/\D/g, '');
+    if (rawPhone.length < 10) {
+      return res.status(400).json({ error: 'Valid 10-digit WhatsApp mobile number is required' });
+    }
+    const to = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+    const branch = await db.findOne('branches', { id: bill.branchId });
+    const textBody = req.body.message || [
+      '✨ *GLOW & GO BEAUTY STUDIO*',
+      `🏢 Branch: ${branch?.shortName || bill.branchId}`,
+      `🧾 Bill No: ${bill.billNo}`,
+      `💰 Total: ₹${Number(bill.totalAmount || 0).toLocaleString('en-IN')}`,
+      `💳 Payment: ${bill.paymentMethod} (${bill.paymentStatus})`,
+      'Thank you for visiting Glow & Go Studio! 💖',
+    ].join('\n');
+
+    const apiRes = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to,
+        type: 'text',
+        text: { body: textBody },
+      }),
+    });
+    const apiData = await apiRes.json().catch(() => ({}));
+    if (!apiRes.ok) {
+      return res.status(502).json({
+        configured: true,
+        sent: false,
+        error: apiData?.error?.message || 'WhatsApp Cloud API rejected message',
+      });
+    }
+
+    const shares = Array.isArray(bill.whatsappShares) ? [...bill.whatsappShares] : [];
+    shares.push({ phone: rawPhone, method: 'whatsapp_cloud_api', sharedAt: new Date().toISOString() });
+    const updated = await db.updateOne('bills', { id: bill.id }, {
+      whatsappShares: shares,
+      customerPhone: bill.customerPhone || rawPhone,
+    });
+    await logAudit({
+      req,
+      branchId: bill.branchId,
+      action: 'SHARE_RECEIPT',
+      entity: 'bill',
+      entityId: bill.id,
+      details: `Sent receipt ${bill.billNo} via WhatsApp Cloud API to ${to}`,
+    });
+    return res.json({ configured: true, sent: true, bill: updated, providerResponse: apiData });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // Log WhatsApp share attempt (never duplicates revenue)
 router.post('/:id/share', requireAuth, async (req, res) => {
   try {

@@ -7,8 +7,10 @@ import {
   Calculator,
   CheckCircle2,
   Trash2,
+  Download,
 } from 'lucide-react';
 import { apiRequest, formatDateTime, formatINR } from '../lib/api';
+import { downloadDailyClosingPdf } from '../lib/exportReports';
 import { useAuth } from '../context/AuthContext';
 import ReceiptModal3D from '../components/receipt/ReceiptModal3D';
 
@@ -16,6 +18,8 @@ export default function TransactionsPage() {
   const { activeBranchId, writableBranchId, branches, activeBranchObj, user } = useAuth();
   const [bills, setBills] = useState([]);
   const [closings, setClosings] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [attendanceList, setAttendanceList] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [tab, setTab] = useState('bills'); // 'bills' | 'closing'
@@ -29,12 +33,16 @@ export default function TransactionsPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [b, c] = await Promise.all([
+      const [b, c, stf, att] = await Promise.all([
         apiRequest(`/bills?branchId=${activeBranchId}&status=${statusFilter}&search=${encodeURIComponent(search)}`),
         apiRequest(`/bills/closings?branchId=${activeBranchId}`),
+        apiRequest(`/staff?branchId=${activeBranchId}`),
+        apiRequest(`/staff/attendance?branchId=${activeBranchId}`),
       ]);
       setBills(b);
       setClosings(c);
+      setStaffList(stf);
+      setAttendanceList(att);
     } catch (err) {
       console.error(err);
     }
@@ -316,10 +324,25 @@ export default function TransactionsPage() {
             ) : (
               <div className="space-y-2.5">
                 {closings.map((c) => (
-                  <div key={c.id} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs space-y-1">
-                    <div className="flex justify-between font-bold text-champagne-200">
+                  <div key={c.id} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-champagne-200">
                       <span>{c.date} · {c.branchId}</span>
-                      <span>Expected: {formatINR(c.expectedCash)} | Actual: {formatINR(c.actualCash)}</span>
+                      <div className="flex items-center gap-2">
+                        <span>Expected: {formatINR(c.expectedCash)} | Actual: {formatINR(c.actualCash)}</span>
+                        <button
+                          onClick={() =>
+                            downloadDailyClosingPdf({
+                              closing: c,
+                              bills: bills.filter((b) => b.branchId === c.branchId),
+                              staff: staffList.filter((s) => s.branchId === c.branchId),
+                              attendance: attendanceList.filter((a) => a.branchId === c.branchId),
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-champagne-500/20 hover:bg-champagne-500/30 border border-champagne-400/35 text-champagne-100 text-[10px] font-bold flex items-center gap-1"
+                        >
+                          <Download className="w-3 h-3" /> Closing PDF
+                        </button>
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-3 text-ivory/65">
                       <span>Cash Sales: {formatINR(c.cashSales)}</span>
