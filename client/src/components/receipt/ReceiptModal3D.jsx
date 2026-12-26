@@ -34,8 +34,10 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPhoto, setCopiedPhoto] = useState(false);
   const [sharingBusy, setSharingBusy] = useState(false);
+  const [filesReady, setFilesReady] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const receiptCaptureRef = useRef(null);
+  const cachedFilesRef = useRef({ photoFile: null, pdfFile: null });
 
   const shareUrl = `${window.location.origin}/receipt/${initialBill?.billNo || ''}?t=${initialBill?.shareToken || ''}`;
 
@@ -45,6 +47,31 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
       if (url) setQrDataUrl(url);
     });
   }, [initialBill?.billNo, shareUrl]);
+
+  // Pre-generate Photo (PNG) + PDF in background so navigator.share() fires synchronously inside tap gesture on mobile
+  useEffect(() => {
+    if (!initialBill?.billNo) return;
+    let cancelled = false;
+    setFilesReady(false);
+    const timer = setTimeout(async () => {
+      try {
+        const [photoFile, pdfFile] = await Promise.all([
+          getReceiptImageFile(receiptCaptureRef.current, initialBill.billNo),
+          getReceiptPdfFile(initialBill, branch),
+        ]);
+        if (!cancelled) {
+          cachedFilesRef.current = { photoFile, pdfFile };
+          setFilesReady(Boolean(photoFile || pdfFile));
+        }
+      } catch {
+        if (!cancelled) setFilesReady(false);
+      }
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [initialBill, branch, format, qrDataUrl]);
 
   if (!bill) return null;
 
@@ -70,6 +97,32 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
     executeWhatsAppShare(cleanPhone);
   };
 
+  const shareSingleFile = async (kind) => {
+    const file = kind === 'photo' ? cachedFilesRef.current.photoFile : cachedFilesRef.current.pdfFile;
+    const message = buildWhatsAppMessage(bill, branch, shareUrl);
+    if (file && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: `Glow & Go Receipt ${bill.billNo}`,
+          text: message,
+          files: [file],
+        });
+        await logShareAttempt(bill.customerPhone || phoneInput || '', `native_${kind}_share`);
+        setShareNote(`Receipt ${kind === 'photo' ? 'Photo (PNG)' : 'PDF'} shared!`);
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    if (kind === 'photo') {
+      await downloadReceiptPhoto(receiptCaptureRef.current, bill.billNo);
+      setShareNote('Receipt Photo (PNG) downloaded — attach it in WhatsApp!');
+    } else {
+      await downloadReceiptPdf(bill, branch, format);
+      setShareNote('Receipt PDF downloaded — attach it in WhatsApp!');
+    }
+  };
+
   const executeWhatsAppShare = async (rawPhone) => {
     const digits = rawPhone.replace(/\D/g, '');
     if (digits.length < 10) {
@@ -81,71 +134,57 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
     const message = buildWhatsAppMessage(bill, branch, shareUrl);
     const waUrl = `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
 
-    // Check if mobile browser supports native multi-file sharing (Photo + PDF directly to WhatsApp)
-    const supportsFileShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function';
-    if (supportsFileShare) {
+    // 1. Mobile/Tablet Native Share Sheet: MUST run synchronously with pre-cached files so browser keeps tap gesture!
+    const { photoFile, pdfFile } = cachedFilesRef.current;
+    const cachedList = [photoFile, pdfFile].filter(Boolean);
+    const canUseNativeShare =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function';
+
+    if (canUseNativeShare && cachedList.length > 0 && navigator.canShare({ files: cachedList })) {
       try {
-        const [photoFile, pdfFile] = await Promise.all([
-          getReceiptImageFile(receiptCaptureRef.current, bill.billNo),
-          getReceiptPdfFile(bill, branch),
-        ]);
-        const filesToShare = [photoFile, pdfFile].filter(Boolean);
-        if (filesToShare.length && navigator.canShare({ files: filesToShare })) {
-          await navigator.share({
-            title: `Glow & Go Receipt ${bill.billNo}`,
-            text: message,
-            files: filesToShare,
-          });
-          await logShareAttempt(digits, 'native_photo_and_pdf_share');
-          setAskPhone(false);
-          setShareNote('Receipt Photo + PDF shared directly!');
-          setSharingBusy(false);
-          return;
-        }
+        await navigator.share({
+          title: `Glow & Go Receipt ${bill.billNo}`,
+          text: message,
+          files: cachedList,
+        });
+        await logShareAttempt(digits, 'native_photo_and_pdf_share');
+        setAskPhone(false);
+        setShareNote('Receipt Photo + PDF shared directly!');
+        setSharingBusy(false);
+        return;
       } catch (err) {
         if (err?.name === 'AbortError') {
           setSharingBusy(false);
           return;
         }
+        // Some older mobile browsers reject 2 mixed files in one share — fall back to photo-only or download
       }
     }
 
-    // Try Official WhatsApp Business Cloud API first (when WHATSAPP_TOKEN is configured on server)
-    try {
-      const apiRes = await apiRequest(`/bills/${bill.id}/send-whatsapp-api`, {
-        method: 'POST',
-        body: JSON.stringify({ phone: digits, message }),
-      });
-      if (apiRes?.configured && apiRes?.sent) {
-        if (apiRes.bill) {
-          setBill(apiRes.bill);
-          if (onUpdated) onUpdated(apiRes.bill);
-        }
-        setAskPhone(false);
-        setShareNote(`Receipt sent directly to +${intlPhone} via WhatsApp Business API!`);
-        setSharingBusy(false);
-        return;
-      }
-    } catch {
-      // Fall back smoothly to direct WhatsApp chat + photo/PDF share
-    }
-
-    // Open that exact contact's WhatsApp chat IMMEDIATELY inside click gesture so browsers never block it
+    // 2. Desktop / fallback: open exact contact's WhatsApp chat IMMEDIATELY inside click gesture (no await before open!)
     window.open(waUrl, '_blank', 'noopener,noreferrer');
 
-    // Simultaneously prepare Photo (PNG) + PDF download and copy Photo to clipboard for instant Ctrl+V paste
+    // Simultaneously prepare/download Photo (PNG) + PDF in parallel and copy Photo to clipboard (Ctrl+V)
     const [copied] = await Promise.all([
       copyReceiptPhotoToClipboard(receiptCaptureRef.current),
       downloadReceiptPhoto(receiptCaptureRef.current, bill.billNo),
       downloadReceiptPdf(bill, branch, format),
     ]);
 
+    // Also try Official WhatsApp Business Cloud API in background if configured on server
+    apiRequest(`/bills/${bill.id}/send-whatsapp-api`, {
+      method: 'POST',
+      body: JSON.stringify({ phone: digits, message }),
+    }).catch(() => {});
+
     await logShareAttempt(digits, 'whatsapp_photo_and_pdf');
     setAskPhone(false);
     setShareNote(
       copied
-        ? `Opened WhatsApp chat for +${intlPhone}! Photo & PDF downloaded and Receipt Photo copied — press Ctrl+V in the chat to send photo & attach PDF.`
-        : `Opened WhatsApp chat for +${intlPhone}! Receipt Photo (PNG) & PDF downloaded — attach both in that chat.`
+        ? `Opened WhatsApp chat for +${intlPhone}! Photo & PDF downloaded in parallel and Photo copied — press Ctrl+V in chat to send photo & attach PDF.`
+        : `Opened WhatsApp chat for +${intlPhone}! Receipt Photo (PNG) & PDF downloaded in parallel — tap "Photo Only" or "PDF Only" below to share each directly on mobile.`
     );
     setSharingBusy(false);
   };
@@ -522,6 +561,23 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
+                    onClick={() => shareSingleFile('photo')}
+                    className="py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/35 text-xs text-emerald-200 flex items-center justify-center gap-1.5 transition"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    Share Photo Only
+                  </button>
+                  <button
+                    onClick={() => shareSingleFile('pdf')}
+                    className="py-2 px-3 rounded-xl bg-champagne-500/10 hover:bg-champagne-500/20 border border-champagne-400/35 text-xs text-champagne-200 flex items-center justify-center gap-1.5 transition"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Share PDF Only
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
                     onClick={handleCopyPhoto}
                     className="py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-champagne-200 flex items-center justify-center gap-1.5 transition"
                   >
@@ -536,6 +592,12 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
                     {copiedLink ? 'Link Copied!' : 'Copy Link'}
                   </button>
                 </div>
+
+                {!filesReady && (
+                  <p className="text-[10px] text-champagne-200/75 text-center">
+                    Preparing Receipt Photo &amp; PDF for instant sharing...
+                  </p>
+                )}
 
                 {shareNote && (
                   <p className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-400/20 rounded-lg px-3 py-2">
