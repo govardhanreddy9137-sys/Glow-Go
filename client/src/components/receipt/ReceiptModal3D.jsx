@@ -136,7 +136,8 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
 
     // 1. Mobile/Tablet Native Share Sheet: MUST run synchronously with pre-cached files so browser keeps tap gesture!
     const { photoFile, pdfFile } = cachedFilesRef.current;
-    const cachedList = [photoFile, pdfFile].filter(Boolean);
+    // Order: message matter (with map review link) + PDF first, then Photo
+    const cachedList = [pdfFile, photoFile].filter(Boolean);
     const canUseNativeShare =
       typeof navigator !== 'undefined' &&
       typeof navigator.share === 'function' &&
@@ -166,11 +167,11 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
     // 2. Desktop / fallback: open exact contact's WhatsApp chat IMMEDIATELY inside click gesture (no await before open!)
     window.open(waUrl, '_blank', 'noopener,noreferrer');
 
-    // Simultaneously prepare/download Photo (PNG) + PDF in parallel and copy Photo to clipboard (Ctrl+V)
+    // Simultaneously prepare/download PDF first, then Photo (PNG), and copy Photo to clipboard (Ctrl+V)
+    await downloadReceiptPdf(bill, branch, format);
     const [copied] = await Promise.all([
       copyReceiptPhotoToClipboard(receiptCaptureRef.current),
       downloadReceiptPhoto(receiptCaptureRef.current, bill.billNo),
-      downloadReceiptPdf(bill, branch, format),
     ]);
 
     // Also try Official WhatsApp Business Cloud API in background if configured on server
@@ -561,18 +562,18 @@ export default function ReceiptModal3D({ bill: initialBill, branch, onClose, onU
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
-                    onClick={() => shareSingleFile('photo')}
-                    className="py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/35 text-xs text-emerald-200 flex items-center justify-center gap-1.5 transition"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    Share Photo Only
-                  </button>
-                  <button
                     onClick={() => shareSingleFile('pdf')}
                     className="py-2 px-3 rounded-xl bg-champagne-500/10 hover:bg-champagne-500/20 border border-champagne-400/35 text-xs text-champagne-200 flex items-center justify-center gap-1.5 transition"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     Share PDF Only
+                  </button>
+                  <button
+                    onClick={() => shareSingleFile('photo')}
+                    className="py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/35 text-xs text-emerald-200 flex items-center justify-center gap-1.5 transition"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    Share Photo Only
                   </button>
                 </div>
 
