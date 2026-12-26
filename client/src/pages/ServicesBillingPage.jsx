@@ -72,6 +72,8 @@ export default function ServicesBillingPage() {
   const [showCustomerFields, setShowCustomerFields] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerBirthday, setCustomerBirthday] = useState('');
+  const [customerAnniversary, setCustomerAnniversary] = useState('');
   const [discountType, setDiscountType] = useState('fixed');
   const [discountValue, setDiscountValue] = useState('');
   const [gstRate, setGstRate] = useState('0');
@@ -267,6 +269,8 @@ export default function ServicesBillingPage() {
         items,
         customerName: showCustomerFields ? customerName.trim() : '',
         customerPhone: showCustomerFields ? customerPhone.trim() : '',
+        customerBirthday: showCustomerFields ? customerBirthday : '',
+        customerAnniversary: showCustomerFields ? customerAnniversary : '',
         discountType,
         discountValue: Number(discountValue || 0),
         gstRate: Number(gstRate || 0),
@@ -285,6 +289,8 @@ export default function ServicesBillingPage() {
       clearCart();
       setCustomerName('');
       setCustomerPhone('');
+      setCustomerBirthday('');
+      setCustomerAnniversary('');
       setShowCustomerFields(false);
       setDiscountValue('');
       setIsPartialPayment(false);
@@ -583,21 +589,43 @@ export default function ServicesBillingPage() {
               </div>
 
               {showCustomerFields && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                  <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Guest Name (optional)"
-                    className="px-3 py-2 rounded-xl bg-[#0b0b0f] border border-white/15 text-xs text-ivory focus:outline-none focus:border-champagne-400"
-                  />
-                  <input
-                    type="tel"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Mobile (optional)"
-                    className="px-3 py-2 rounded-xl bg-[#0b0b0f] border border-white/15 text-xs text-ivory focus:outline-none focus:border-champagne-400"
-                  />
+                <div className="space-y-2 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Guest Name (optional)"
+                      className="px-3 py-2 rounded-xl bg-[#0b0b0f] border border-white/15 text-xs text-ivory focus:outline-none focus:border-champagne-400"
+                    />
+                    <input
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="Mobile (optional)"
+                      className="px-3 py-2 rounded-xl bg-[#0b0b0f] border border-white/15 text-xs text-ivory focus:outline-none focus:border-champagne-400"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-ivory/55 mb-0.5">Date of Birth (optional)</label>
+                      <input
+                        type="date"
+                        value={customerBirthday}
+                        onChange={(e) => setCustomerBirthday(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#0b0b0f] border border-white/15 text-xs text-ivory focus:outline-none focus:border-champagne-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-ivory/55 mb-0.5">Anniversary (optional)</label>
+                      <input
+                        type="date"
+                        value={customerAnniversary}
+                        onChange={(e) => setCustomerAnniversary(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#0b0b0f] border border-white/15 text-xs text-ivory focus:outline-none focus:border-champagne-400"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

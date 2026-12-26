@@ -145,6 +145,8 @@ router.post('/', requireAuth, async (req, res) => {
       customerId = null,
       customerName = '',
       customerPhone = '',
+      customerBirthday = '',
+      customerAnniversary = '',
       discountType = 'fixed',
       discountValue = 0,
       discountAuthorizedBy = '',
@@ -234,19 +236,28 @@ router.post('/', requireAuth, async (req, res) => {
     const billNo = `${branch.invoicePrefix}-${String(nextCounter).padStart(6, '0')}`;
     const shareToken = crypto.randomBytes(4).toString('hex');
 
-    // Optional customer registration / linking
+    // Optional customer registration / linking (also saves optional birthday & anniversary)
     const trimmedName = (customerName || '').trim();
     const trimmedPhone = (customerPhone || '').trim();
-    const isWalkIn = !trimmedName && !trimmedPhone && !customerId;
+    const trimmedBirthday = (customerBirthday || '').trim();
+    const trimmedAnniversary = (customerAnniversary || '').trim();
+    const isWalkIn = !trimmedName && !trimmedPhone && !customerId && !trimmedBirthday && !trimmedAnniversary;
 
     let linkedCustomerId = customerId;
-    if (!isWalkIn && !linkedCustomerId && (trimmedName || trimmedPhone)) {
+    if (!isWalkIn && !linkedCustomerId && (trimmedName || trimmedPhone || trimmedBirthday || trimmedAnniversary)) {
       let existingCust = null;
       if (trimmedPhone) {
         existingCust = await db.findOne('customers', { branchId, phone: trimmedPhone });
       }
       if (existingCust) {
         linkedCustomerId = existingCust.id;
+        const custUpdates = {};
+        if (trimmedName && !existingCust.name) custUpdates.name = trimmedName;
+        if (trimmedBirthday) custUpdates.birthday = trimmedBirthday;
+        if (trimmedAnniversary) custUpdates.anniversary = trimmedAnniversary;
+        if (Object.keys(custUpdates).length > 0) {
+          await db.updateOne('customers', { id: existingCust.id }, custUpdates);
+        }
       } else {
         const custCount = await db.count('customers', { branchId });
         const newCust = await db.insert('customers', {
@@ -256,6 +267,8 @@ router.post('/', requireAuth, async (req, res) => {
           name: trimmedName || 'Studio Guest',
           phone: trimmedPhone,
           email: '',
+          birthday: trimmedBirthday,
+          anniversary: trimmedAnniversary,
           notes: '',
           visitsCount: 0,
           totalSpent: 0,
@@ -268,11 +281,14 @@ router.post('/', requireAuth, async (req, res) => {
     if (linkedCustomerId) {
       const cust = await db.findOne('customers', { id: linkedCustomerId });
       if (cust) {
-        await db.updateOne('customers', { id: linkedCustomerId }, {
+        const visitUpdates = {
           visitsCount: Number(cust.visitsCount || 0) + 1,
           totalSpent: Number(cust.totalSpent || 0) + paid,
           lastVisitAt: new Date().toISOString(),
-        });
+        };
+        if (trimmedBirthday) visitUpdates.birthday = trimmedBirthday;
+        if (trimmedAnniversary) visitUpdates.anniversary = trimmedAnniversary;
+        await db.updateOne('customers', { id: linkedCustomerId }, visitUpdates);
       }
     }
 
