@@ -301,7 +301,7 @@ export async function seedIfEmpty() {
   await db.insertMany('users', [
     {
       id: 'user-superadmin',
-      name: 'Lakshmi Prasanna (Super Admin)',
+      name: 'Divya (Super Admin)',
       email: 'superadmin@glowandgo.studio',
       passwordHash: superHash,
       role: 'superadmin',
@@ -311,7 +311,7 @@ export async function seedIfEmpty() {
     },
     {
       id: 'user-nid-admin',
-      name: 'Ananya Rao (Nidadavole)',
+      name: 'Divya (Nidadavole)',
       email: 'nidadavole@glowandgo.studio',
       passwordHash: branchHash,
       role: 'branch_admin',
@@ -321,7 +321,7 @@ export async function seedIfEmpty() {
     },
     {
       id: 'user-tpg-admin',
-      name: 'Divya Sharma (Tadepalligudem)',
+      name: 'Divya (Tadepalligudem)',
       email: 'tadepalligudem@glowandgo.studio',
       passwordHash: branchHash,
       role: 'branch_admin',
