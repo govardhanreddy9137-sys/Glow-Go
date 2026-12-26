@@ -8,6 +8,7 @@ const branchSchema = new mongoose.Schema({
   address: String,
   phone: String,
   gstin: String,
+  googleReviewUrl: String,
   invoicePrefix: String,
   invoiceCounter: { type: Number, default: 100 },
   openingCash: { type: Number, default: 5000 },

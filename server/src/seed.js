@@ -36,6 +36,11 @@ export const BRANCH_ADDRESS_FIXES = {
   tadepalligudem: 'Bhupals Plazza, Second Floor, Upstairs of KFC, Near GV Mall, Tadepalligudem, AP 534101',
 };
 
+export const BRANCH_REVIEW_URL_FIXES = {
+  nidadavole: 'https://maps.app.goo.gl/GAXwwUDLo6a75SBB6',
+  tadepalligudem: 'https://maps.app.goo.gl/JSowtKnrsv4rcpMU7',
+};
+
 export { LADIES_SERVICES_CATALOG };
 
 export async function backfillServiceImages() {
@@ -43,6 +48,12 @@ export async function backfillServiceImages() {
     const br = await db.findOne('branches', { id: brId });
     if (br && (br.address || '').includes('Gold Plaza') || (br && (br.address || '').includes('Pearl Arcade'))) {
       await db.updateOne('branches', { id: brId }, { address: addr });
+    }
+  }
+  for (const [brId, url] of Object.entries(BRANCH_REVIEW_URL_FIXES)) {
+    const br = await db.findOne('branches', { id: brId });
+    if (br && !br.googleReviewUrl) {
+      await db.updateOne('branches', { id: brId }, { googleReviewUrl: url });
     }
   }
   const services = await db.find('services', {});
@@ -261,6 +272,7 @@ export async function seedIfEmpty() {
       address: 'Old Ravindrabharathi School Building, 1st Floor, Nidadavole, AP 534301',
       phone: '+91 98480 11223',
       gstin: '37AABCG8821N1Z5',
+      googleReviewUrl: 'https://maps.app.goo.gl/GAXwwUDLo6a75SBB6',
       invoicePrefix: 'GG-NID',
       invoiceCounter: 112,
       openingCash: 5000,
@@ -274,6 +286,7 @@ export async function seedIfEmpty() {
       address: 'Bhupals Plazza, Second Floor, Upstairs of KFC, Near GV Mall, Tadepalligudem, AP 534101',
       phone: '+91 98480 44556',
       gstin: '37AABCG8821T1Z2',
+      googleReviewUrl: 'https://maps.app.goo.gl/JSowtKnrsv4rcpMU7',
       invoicePrefix: 'GG-TPG',
       invoiceCounter: 109,
       openingCash: 5000,

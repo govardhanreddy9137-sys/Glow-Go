@@ -71,6 +71,7 @@ router.post('/branches', requireAuth, requireSuperAdmin, async (req, res) => {
       address = '',
       phone = '',
       gstin = '',
+      googleReviewUrl = '',
       openingCash = 5000,
       adminName = '',
       adminEmail = '',
@@ -98,6 +99,7 @@ router.post('/branches', requireAuth, requireSuperAdmin, async (req, res) => {
       address: String(address || '').trim(),
       phone: String(phone || '').trim(),
       gstin: String(gstin || '').trim(),
+      googleReviewUrl: String(googleReviewUrl || '').trim(),
       invoicePrefix: `GG-${cleanCode}`,
       invoiceCounter: 100,
       openingCash: Number(openingCash || 5000),
@@ -163,7 +165,7 @@ router.put('/branches/:id', requireAuth, async (req, res) => {
     if (req.user.role !== 'superadmin' && req.user.branchId !== req.params.id) {
       return res.status(403).json({ error: 'Unauthorized branch update' });
     }
-    const allowed = ['name', 'shortName', 'address', 'phone', 'gstin', 'openingCash', 'isActive'];
+    const allowed = ['name', 'shortName', 'address', 'phone', 'gstin', 'googleReviewUrl', 'openingCash', 'isActive'];
     const updates = {};
     for (const k of allowed) {
       if (req.body[k] !== undefined) {

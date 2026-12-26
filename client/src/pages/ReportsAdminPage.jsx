@@ -37,6 +37,7 @@ export default function ReportsAdminPage() {
     address: '',
     phone: '',
     gstin: '',
+    googleReviewUrl: '',
     adminName: '',
     adminEmail: '',
     adminPassword: '',
@@ -103,6 +104,7 @@ export default function ReportsAdminPage() {
       address: '',
       phone: '',
       gstin: '',
+      googleReviewUrl: '',
       adminName: '',
       adminEmail: '',
       adminPassword: '',
@@ -117,6 +119,7 @@ export default function ReportsAdminPage() {
       address: br.address || '',
       phone: br.phone || '',
       gstin: br.gstin || '',
+      googleReviewUrl: br.googleReviewUrl || '',
       adminName: '',
       adminEmail: '',
       adminPassword: '',
@@ -143,6 +146,7 @@ export default function ReportsAdminPage() {
             address: brForm.address,
             phone: brForm.phone,
             gstin: brForm.gstin,
+            googleReviewUrl: brForm.googleReviewUrl,
           }),
         });
         setPwMsg(`Updated branch address/details for ${brForm.shortName}.`);
@@ -499,6 +503,17 @@ export default function ReportsAdminPage() {
                   className="w-full px-3 py-2.5 rounded-xl bg-[#14141a] border border-white/15 text-ivory"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-ivory/75 mb-1">Google Maps Review Link (WhatsApp Share)</label>
+              <input
+                type="url"
+                value={brForm.googleReviewUrl}
+                onChange={(e) => setBrForm({ ...brForm, googleReviewUrl: e.target.value })}
+                placeholder="https://g.page/r/.../review or Google Maps link"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#14141a] border border-white/15 text-ivory"
+              />
             </div>
 
             {branchModal.mode === 'add' && (

@@ -447,6 +447,10 @@ export function buildWhatsAppMessage(bill, branch, shareUrl) {
   if (shareUrl) {
     lines.push('', `🔗 *View Receipt:* ${shareUrl}`);
   }
+  const reviewUrl = String(branch?.googleReviewUrl || '').trim();
+  if (reviewUrl) {
+    lines.push('', '⭐ *Loved our service? Please leave us a Google Review:*', reviewUrl);
+  }
   lines.push('', 'Thank you for choosing Glow & Go Studio! ❤️');
   return lines.join('\n');
 }

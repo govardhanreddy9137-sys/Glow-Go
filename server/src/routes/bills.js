@@ -399,12 +399,15 @@ router.post('/:id/send-whatsapp-api', requireAuth, async (req, res) => {
     }
     const to = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
     const branch = await db.findOne('branches', { id: bill.branchId });
+    const reviewUrl = String(branch?.googleReviewUrl || '').trim();
     const textBody = req.body.message || [
       '✨ *GLOW & GO BEAUTY STUDIO*',
       `🏢 Branch: ${branch?.shortName || bill.branchId}`,
       `🧾 Bill No: ${bill.billNo}`,
       `💰 Total: ₹${Number(bill.totalAmount || 0).toLocaleString('en-IN')}`,
       `💳 Payment: ${bill.paymentMethod} (${bill.paymentStatus})`,
+      ...(reviewUrl ? ['', '⭐ *Loved our service? Leave us a Google Review:*', reviewUrl] : []),
+      '',
       'Thank you for visiting Glow & Go Studio! 💖',
     ].join('\n');
 
